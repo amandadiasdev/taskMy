@@ -1,0 +1,23 @@
+from __future__ import annotations
+
+from datetime import date
+from typing import Protocol
+
+from taskmy.domain.task import Task
+
+
+class TaskRepository(Protocol):
+    """Small seam used by task use cases to access persisted tasks."""
+
+    def create(self, title: str) -> Task:
+        ...
+
+    def get(self, task_id: int) -> Task | None:
+        ...
+
+    def list_for_week(self, week_start: date) -> list[Task]:
+        ...
+
+    def save(self, task: Task) -> None:
+        ...
+

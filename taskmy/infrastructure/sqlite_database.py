@@ -1,0 +1,91 @@
+from __future__ import annotations
+
+import os
+import sqlite3
+from pathlib import Path
+
+
+LATEST_SCHEMA_VERSION = 1
+
+
+def default_database_path() -> Path:
+    data_home = os.environ.get("XDG_DATA_HOME")
+    base_directory = (
+        Path(data_home)
+        if data_home
+        else Path.home() / ".local" / "share"
+    )
+    return base_directory / "taskMy" / "taskmy.sqlite3"
+
+
+class SQLiteDatabase:
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self.path)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        return connection
+
+    def initialize(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.connect() as connection:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS schema_migrations (
+                    version INTEGER PRIMARY KEY,
+                    applied_at TEXT NOT NULL
+                )
+                """
+            )
+            current_version = connection.execute(
+                "SELECT COALESCE(MAX(version), 0) FROM schema_migrations"
+            ).fetchone()[0]
+
+            if current_version > LATEST_SCHEMA_VERSION:
+                raise RuntimeError(
+                    "The database schema is newer than this application."
+                )
+
+            if current_version < 1:
+                self._apply_schema_v1(connection)
+
+    @staticmethod
+    def _apply_schema_v1(connection: sqlite3.Connection) -> None:
+        connection.execute(
+            """
+            CREATE TABLE tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+                status TEXT NOT NULL CHECK (
+                    status IN ('not_started', 'in_progress', 'completed')
+                ),
+                planned_date TEXT,
+                category TEXT,
+                category_color TEXT,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                completed_at TEXT
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE TABLE subtasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_id INTEGER NOT NULL,
+                title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+                completed INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0, 1)),
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
+            )
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO schema_migrations (version, applied_at)
+            VALUES (1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            """
+        )
+

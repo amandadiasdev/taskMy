@@ -1,0 +1,73 @@
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QIcon
+from PySide6.QtWebChannel import QWebChannel
+from PySide6.QtWebEngineWidgets import QWebEngineView
+from PySide6.QtWidgets import QApplication, QMainWindow
+
+from taskmy.application.task_use_cases import (
+    CreateTask,
+    ListWeekTasks,
+    ToggleTaskCompletion,
+)
+from taskmy.infrastructure.sqlite_database import (
+    SQLiteDatabase,
+    default_database_path,
+)
+from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
+from taskmy.presentation.bridge import TaskBridge
+
+
+def project_root() -> Path:
+    return Path(__file__).resolve().parents[2]
+
+
+def frontend_index_path() -> Path:
+    return project_root() / "frontend" / "dist" / "index.html"
+
+
+def main(argv: list[str] | None = None) -> int:
+    application = QApplication(argv or sys.argv)
+    application.setApplicationName("taskMy")
+    application.setApplicationVersion("0.1.0")
+
+    database = SQLiteDatabase(default_database_path())
+    repository = SQLiteTaskRepository(database)
+    bridge = TaskBridge(
+        create_task=CreateTask(repository),
+        list_week_tasks=ListWeekTasks(repository),
+        toggle_task_completion=ToggleTaskCompletion(repository),
+    )
+
+    page = QWebEngineView()
+    channel = QWebChannel(page.page())
+    channel.registerObject("taskMyBridge", bridge)
+    page.page().setWebChannel(channel)
+
+    index_path = frontend_index_path()
+    if not index_path.exists():
+        raise FileNotFoundError(
+            f"Frontend build not found: {index_path}. Run npm run build in frontend."
+        )
+    page.load(QUrl.fromLocalFile(str(index_path)))
+
+    window = QMainWindow()
+    window.setWindowTitle("taskMy")
+    window.setMinimumSize(960, 640)
+    window.resize(1280, 820)
+    logo_path = project_root() / "BrandKit" / "taskmy.png"
+    if logo_path.exists():
+        window.setWindowIcon(QIcon(str(logo_path)))
+    window.setCentralWidget(page)
+    window.show()
+
+    return application.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+
