@@ -32,8 +32,8 @@ The prototype is intentionally temporary and does not persist data.
 
 ## Documentation
 
-- [Project context](CONTEXT.md)
+- [Project Context](CONTEXT.md)
 - [Specification](Specification.md)
 - [Documentation](Documentation.md)
-- [Design system](design-system.md)
+- [Design System](design-system.md)
 - [Architecture Decision Records](docs/adr/)
