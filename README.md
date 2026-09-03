@@ -52,8 +52,8 @@ directory, normally `~/.local/share/taskMy/taskmy.sqlite3`.
 
 ## Documentation
 
-- [Project context](CONTEXT.md)
+- [Project Context](CONTEXT.md)
 - [Specification](Specification.md)
 - [Documentation](Documentation.md)
-- [Design system](design-system.md)
+- [Design System](design-system.md)
 - [Architecture Decision Records](docs/adr/)
