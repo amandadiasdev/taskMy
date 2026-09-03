@@ -10,6 +10,13 @@ export type BridgeFailure = {
 
 export type BridgeResponse<T> = BridgeSuccess<T> | BridgeFailure;
 
+export type Category = {
+  id: number;
+  name: string;
+  color: string;
+  archived: boolean;
+};
+
 type BridgeArgument = string | number;
 type RemoteMethod = (
   ...argumentsWithCallback: [...BridgeArgument[], callback: (payload: string) => void]
@@ -17,7 +24,12 @@ type RemoteMethod = (
 
 export type TaskBridge = {
   list_week_tasks: RemoteMethod;
+  list_categories: RemoteMethod;
   create_task: RemoteMethod;
+  create_category: RemoteMethod;
+  update_category: RemoteMethod;
+  archive_category: RemoteMethod;
+  assign_task_category: RemoteMethod;
   plan_task: RemoteMethod;
   set_due_date: RemoteMethod;
   start_work_session: RemoteMethod;

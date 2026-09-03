@@ -60,6 +60,7 @@ a:focus-visible {
   min-height: 100vh;
   padding: 34px 22px;
   background: var(--sidebar-surface);
+  overflow-y: auto;
 }
 
 .brand-logo {
@@ -99,6 +100,126 @@ a:focus-visible {
 
 .nav-item.active {
   background: var(--aqua);
+}
+
+.category-manager {
+  display: grid;
+  gap: 10px;
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid #d3b798;
+}
+
+.category-manager-heading,
+.category-row,
+.category-row-name,
+.category-actions {
+  display: flex;
+  align-items: center;
+}
+
+.category-manager-heading,
+.category-row {
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.category-manager-heading {
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.category-manager-heading button,
+.category-actions button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--focus);
+  font-size: 10px;
+  font-weight: 800;
+  text-decoration: underline;
+}
+
+.category-manager-heading button:hover,
+.category-actions button:hover {
+  color: var(--ink);
+}
+
+.category-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px;
+  gap: 6px;
+}
+
+.category-form input[type='text'],
+.category-form input:not([type]) {
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid #d3b798;
+  border-radius: 7px;
+  background: rgb(255 255 255 / 70%);
+  color: var(--ink);
+  font-size: 11px;
+}
+
+.category-form input[type='color'] {
+  width: 28px;
+  height: 29px;
+  padding: 2px;
+  border: 1px solid #d3b798;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.category-submit {
+  grid-column: 1 / -1;
+  padding: 7px 8px;
+  border: 1px solid var(--focus);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.category-submit:hover {
+  background: var(--aqua);
+}
+
+.category-list {
+  display: grid;
+  gap: 7px;
+  max-height: 180px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.category-row {
+  align-items: flex-start;
+  font-size: 11px;
+}
+
+.category-row-name {
+  min-width: 0;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.category-actions {
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+.category-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
 }
 
 .sidebar-footer {
@@ -191,6 +312,24 @@ h2 {
   margin: 42px 0 20px;
   color: var(--muted);
   font-size: 13px;
+}
+
+.category-filter {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.category-filter select {
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 11px;
 }
 
 .spacer {
@@ -329,6 +468,25 @@ h2 {
 .task-card.is-done h2 {
   text-decoration: line-through;
   opacity: 0.65;
+}
+
+.category-label {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  max-width: 100%;
+  margin: -6px 0 11px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.category-swatch {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
 }
 
 .completion-button {

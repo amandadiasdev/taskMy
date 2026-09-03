@@ -3,7 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
-from taskmy.application.ports import TaskRepository
+from taskmy.application.ports import CategoryRepository, TaskRepository
+from taskmy.domain.category import Category
 from taskmy.domain.task import (
     Subtask,
     Task,
@@ -19,6 +20,118 @@ from taskmy.domain.work_session import (
 
 class TaskNotFound(Exception):
     """Raised when a requested task does not exist."""
+
+
+class CategoryNotFound(Exception):
+    """Raised when a requested category does not exist."""
+
+
+class ArchivedCategoryCannotBeAssigned(Exception):
+    """Raised when an archived category is assigned to a task."""
+
+
+@dataclass(frozen=True, slots=True)
+class CategoryView:
+    id: int
+    name: str
+    color: str
+    archived: bool
+
+    @classmethod
+    def from_category(cls, category: Category) -> CategoryView:
+        return cls(
+            id=category.id,
+            name=category.name,
+            color=category.color,
+            archived=category.archived,
+        )
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "color": self.color,
+            "archived": self.archived,
+        }
+
+
+class CreateCategory:
+    def __init__(self, category_repository: CategoryRepository) -> None:
+        self._category_repository = category_repository
+
+    def execute(self, name: str, color: str) -> CategoryView:
+        return CategoryView.from_category(
+            self._category_repository.create_category(name, color)
+        )
+
+
+class ListCategories:
+    def __init__(self, category_repository: CategoryRepository) -> None:
+        self._category_repository = category_repository
+
+    def execute(self) -> list[CategoryView]:
+        return [
+            CategoryView.from_category(category)
+            for category in self._category_repository.list_categories()
+        ]
+
+
+class UpdateCategory:
+    def __init__(self, category_repository: CategoryRepository) -> None:
+        self._category_repository = category_repository
+
+    def execute(self, category_id: int, name: str, color: str) -> CategoryView:
+        category = self._category_repository.update_category(
+            category_id,
+            name,
+            color,
+        )
+        if category is None:
+            raise CategoryNotFound(
+                f"Category {category_id} was not found."
+            )
+        return CategoryView.from_category(category)
+
+
+class ArchiveCategory:
+    def __init__(self, category_repository: CategoryRepository) -> None:
+        self._category_repository = category_repository
+
+    def execute(self, category_id: int) -> CategoryView:
+        category = self._category_repository.archive_category(category_id)
+        if category is None:
+            raise CategoryNotFound(
+                f"Category {category_id} was not found."
+            )
+        return CategoryView.from_category(category)
+
+
+class AssignTaskCategory:
+    def __init__(
+        self,
+        task_repository: TaskRepository,
+        category_repository: CategoryRepository,
+    ) -> None:
+        self._task_repository = task_repository
+        self._category_repository = category_repository
+
+    def execute(self, task_id: int, category_id: int | None) -> TaskView:
+        if self._task_repository.get(task_id) is None:
+            raise TaskNotFound(f"Task {task_id} was not found.")
+
+        if category_id is not None:
+            category = self._category_repository.get_category(category_id)
+            if category is None:
+                raise CategoryNotFound(
+                    f"Category {category_id} was not found."
+                )
+            if category.archived:
+                raise ArchivedCategoryCannotBeAssigned()
+
+        task = self._task_repository.assign_category(task_id, category_id)
+        if task is None:
+            raise TaskNotFound(f"Task {task_id} was not found.")
+        return TaskView.from_task(task)
 
 
 class TaskCompletionBlockedByActiveWorkSession(Exception):
@@ -110,6 +223,7 @@ class TaskView:
     status: str
     planned_date: str | None
     due_date: str | None
+    category_id: int | None
     category: str | None
     category_color: str | None
     total_subtasks: int
@@ -140,6 +254,7 @@ class TaskView:
             due_date=(
                 task.due_date.isoformat() if task.due_date else None
             ),
+            category_id=task.category_id,
             category=task.category,
             category_color=task.category_color,
             total_subtasks=len(task.subtasks),
@@ -166,6 +281,7 @@ class TaskView:
             "status": self.status,
             "plannedDate": self.planned_date,
             "dueDate": self.due_date,
+            "categoryId": self.category_id,
             "category": self.category,
             "categoryColor": self.category_color,
             "totalSubtasks": self.total_subtasks,
@@ -275,7 +391,13 @@ class ToggleTaskCompletion:
 
 __all__ = [
     "AddSubtask",
+    "ArchiveCategory",
+    "ArchivedCategoryCannotBeAssigned",
     "ActiveWorkSessionExists",
+    "AssignTaskCategory",
+    "CategoryNotFound",
+    "CategoryView",
+    "CreateCategory",
     "CreateTask",
     "ListWeekTasks",
     "PlanTask",
@@ -290,4 +412,5 @@ __all__ = [
     "TaskView",
     "ToggleSubtask",
     "ToggleTaskCompletion",
+    "UpdateCategory",
 ]

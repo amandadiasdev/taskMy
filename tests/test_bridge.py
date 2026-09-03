@@ -6,7 +6,11 @@ from pathlib import Path
 
 from taskmy.application.task_use_cases import (
     AddSubtask,
+    AssignTaskCategory,
+    ArchiveCategory,
     CreateTask,
+    CreateCategory,
+    ListCategories,
     ListWeekTasks,
     PlanTask,
     SetDueDate,
@@ -14,6 +18,7 @@ from taskmy.application.task_use_cases import (
     StopWorkSession,
     ToggleSubtask,
     ToggleTaskCompletion,
+    UpdateCategory,
 )
 from taskmy.infrastructure.sqlite_database import SQLiteDatabase
 from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
@@ -23,6 +28,11 @@ from taskmy.presentation.bridge import TaskBridge
 def build_bridge(repository: SQLiteTaskRepository) -> TaskBridge:
     return TaskBridge(
         create_task=CreateTask(repository),
+        create_category=CreateCategory(repository),
+        list_categories=ListCategories(repository),
+        assign_task_category=AssignTaskCategory(repository, repository),
+        update_category=UpdateCategory(repository),
+        archive_category=ArchiveCategory(repository),
         list_week_tasks=ListWeekTasks(repository),
         plan_task=PlanTask(repository),
         set_due_date=SetDueDate(repository),
@@ -115,6 +125,110 @@ class TaskBridgeIntegrationTests(unittest.TestCase):
         self.assertEqual(response["task"]["dueDate"], "2026-09-30")
         self.assertEqual(response["task"]["plannedDate"], "2026-09-08")
         self.assertEqual(response["task"]["status"], "not_started")
+
+    def test_bridge_creates_lists_and_assigns_a_category(self) -> None:
+        task = self.repository.create("Review course material")
+
+        created = json.loads(
+            self.bridge.create_category("University", "#6C63FF")
+        )
+        category_id = created["category"]["id"]
+        assigned = json.loads(
+            self.bridge.assign_task_category(task.id, str(category_id))
+        )
+        listed = json.loads(self.bridge.list_categories())
+
+        self.assertTrue(created["ok"])
+        self.assertTrue(assigned["ok"])
+        self.assertEqual(assigned["task"]["categoryId"], category_id)
+        self.assertEqual(assigned["task"]["category"], "University")
+        self.assertTrue(listed["ok"])
+        self.assertEqual(listed["categories"][0]["name"], "University")
+
+    def test_bridge_updates_a_category_name_and_color(self) -> None:
+        task = self.repository.create("Keep current category")
+        category = self.repository.create_category("University", "#6C63FF")
+        self.repository.assign_category(task.id, category.id)
+
+        response = json.loads(
+            self.bridge.update_category(
+                category.id,
+                "Research",
+                "#2EC4B6",
+            )
+        )
+        restored_task = self.repository.get(task.id)
+
+        self.assertTrue(response["ok"])
+        self.assertEqual(response["category"]["name"], "Research")
+        self.assertEqual(response["category"]["color"], "#2EC4B6")
+        self.assertIsNotNone(restored_task)
+        self.assertEqual(restored_task.category, "Research")
+        self.assertEqual(restored_task.category_color, "#2EC4B6")
+
+    def test_bridge_rejects_a_duplicate_category_name(self) -> None:
+        first = json.loads(
+            self.bridge.create_category("University", "#6C63FF")
+        )
+
+        duplicate = json.loads(
+            self.bridge.create_category("university", "#2EC4B6")
+        )
+
+        self.assertTrue(first["ok"])
+        self.assertFalse(duplicate["ok"])
+        self.assertEqual(
+            duplicate["error"]["code"],
+            "duplicate_category_name",
+        )
+
+    def test_bridge_archives_category_and_keeps_existing_task_association(self) -> None:
+        task = self.repository.create("Keep historical category")
+        category = self.repository.create_category("University", "#6C63FF")
+        self.repository.assign_category(task.id, category.id)
+
+        archived = json.loads(self.bridge.archive_category(category.id))
+        active_categories = json.loads(self.bridge.list_categories())
+        assignment = json.loads(
+            self.bridge.assign_task_category(task.id, str(category.id))
+        )
+        restored_task = self.repository.get(task.id)
+
+        self.assertTrue(archived["ok"])
+        self.assertTrue(archived["category"]["archived"])
+        self.assertEqual(active_categories["categories"], [])
+        self.assertFalse(assignment["ok"])
+        self.assertEqual(assignment["error"]["code"], "archived_category")
+        self.assertIsNotNone(restored_task)
+        self.assertEqual(restored_task.category, "University")
+
+    def test_category_edit_does_not_change_historical_work_category(self) -> None:
+        task = self.repository.create("Preserve work history")
+        category = self.repository.create_category("University", "#6C63FF")
+        self.repository.assign_category(task.id, category.id)
+
+        self.assertTrue(
+            json.loads(self.bridge.start_work_session(task.id))["ok"]
+        )
+        self.assertTrue(
+            json.loads(self.bridge.stop_work_session(task.id))["ok"]
+        )
+        updated = json.loads(
+            self.bridge.update_category(
+                category.id,
+                "Research",
+                "#2EC4B6",
+            )
+        )
+        restored_task = self.repository.get(task.id)
+
+        self.assertTrue(updated["ok"])
+        self.assertIsNotNone(restored_task)
+        self.assertEqual(restored_task.category, "Research")
+        self.assertEqual(
+            restored_task.work_sessions[0].historical_category,
+            "University",
+        )
 
     def test_bridge_starts_work_session_and_marks_task_in_progress(self) -> None:
         task = self.repository.create("Work on task")

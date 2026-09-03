@@ -5,7 +5,13 @@ from datetime import date
 
 from taskmy.application.task_use_cases import (
     AddSubtask,
+    ArchivedCategoryCannotBeAssigned,
+    ArchiveCategory,
+    AssignTaskCategory,
+    CategoryNotFound,
+    CreateCategory,
     CreateTask,
+    ListCategories,
     ListWeekTasks,
     PlanTask,
     SetDueDate,
@@ -15,6 +21,7 @@ from taskmy.application.task_use_cases import (
     TaskNotFound,
     ToggleSubtask,
     ToggleTaskCompletion,
+    UpdateCategory,
 )
 from taskmy.domain.task import (
     EmptySubtaskTitle,
@@ -22,6 +29,11 @@ from taskmy.domain.task import (
     SubtaskNotFound,
     TaskCompletionBlocked,
     TaskStartBlocked,
+)
+from taskmy.domain.category import (
+    DuplicateCategoryName,
+    EmptyCategoryName,
+    InvalidCategoryColor,
 )
 from taskmy.domain.work_session import (
     ActiveWorkSessionExists,
@@ -62,6 +74,11 @@ class TaskBridge(QObject):
     def __init__(
         self,
         create_task: CreateTask,
+        create_category: CreateCategory,
+        list_categories: ListCategories,
+        assign_task_category: AssignTaskCategory,
+        update_category: UpdateCategory,
+        archive_category: ArchiveCategory,
         list_week_tasks: ListWeekTasks,
         plan_task: PlanTask,
         set_due_date: SetDueDate,
@@ -73,6 +90,11 @@ class TaskBridge(QObject):
     ) -> None:
         super().__init__()
         self._create_task = create_task
+        self._create_category = create_category
+        self._list_categories = list_categories
+        self._assign_task_category = assign_task_category
+        self._update_category = update_category
+        self._archive_category = archive_category
         self._list_week_tasks = list_week_tasks
         self._plan_task = plan_task
         self._set_due_date = set_due_date
@@ -103,6 +125,112 @@ class TaskBridge(QObject):
             return _failure(
                 "task_title_required",
                 "Informe um título para criar a tarefa.",
+            )
+
+    @Slot(result=str)
+    def list_categories(self) -> str:
+        categories = self._list_categories.execute()
+        return _success(
+            categories=[category.to_dict() for category in categories]
+        )
+
+    @Slot(str, str, result=str)
+    def create_category(self, name: str, color: str) -> str:
+        try:
+            category = self._create_category.execute(name, color)
+            return _success(category=category.to_dict())
+        except EmptyCategoryName:
+            return _failure(
+                "category_name_required",
+                "Informe um nome para criar a categoria.",
+            )
+        except InvalidCategoryColor:
+            return _failure(
+                "invalid_category_color",
+                "Use uma cor hexadecimal no formato #RRGGBB.",
+            )
+        except DuplicateCategoryName:
+            return _failure(
+                "duplicate_category_name",
+                "Já existe uma categoria com este nome.",
+            )
+
+    @Slot(int, str, str, result=str)
+    def update_category(
+        self,
+        category_id: int,
+        name: str,
+        color: str,
+    ) -> str:
+        try:
+            category = self._update_category.execute(
+                category_id,
+                name,
+                color,
+            )
+            return _success(category=category.to_dict())
+        except EmptyCategoryName:
+            return _failure(
+                "category_name_required",
+                "Informe um nome para manter a categoria.",
+            )
+        except InvalidCategoryColor:
+            return _failure(
+                "invalid_category_color",
+                "Use uma cor hexadecimal no formato #RRGGBB.",
+            )
+        except DuplicateCategoryName:
+            return _failure(
+                "duplicate_category_name",
+                "Já existe uma categoria com este nome.",
+            )
+        except CategoryNotFound:
+            return _failure(
+                "category_not_found",
+                "A categoria não foi encontrada.",
+            )
+
+    @Slot(int, result=str)
+    def archive_category(self, category_id: int) -> str:
+        try:
+            category = self._archive_category.execute(category_id)
+            return _success(category=category.to_dict())
+        except CategoryNotFound:
+            return _failure(
+                "category_not_found",
+                "A categoria não foi encontrada.",
+            )
+
+    @Slot(int, str, result=str)
+    def assign_task_category(self, task_id: int, category_id: str) -> str:
+        try:
+            parsed_category_id = (
+                int(category_id) if category_id else None
+            )
+            task = self._assign_task_category.execute(
+                task_id,
+                parsed_category_id,
+            )
+            return _success(task=task.to_dict())
+        except ValueError:
+            return _failure(
+                "invalid_category_id",
+                "A categoria selecionada é inválida.",
+            )
+        except CategoryNotFound:
+            return _failure(
+                "category_not_found",
+                "A categoria não foi encontrada.",
+            )
+        except ArchivedCategoryCannotBeAssigned:
+            return _failure(
+                "archived_category",
+                "Uma categoria arquivada não pode ser usada em novos itens.",
+            )
+        except TaskNotFound:
+            return _failure(
+                "task_not_found",
+                "A tarefa não foi encontrada.",
             )
 
     @Slot(int, str, result=str)

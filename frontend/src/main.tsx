@@ -12,6 +12,7 @@ import brandLogo from '../../BrandKit/taskmy.png';
 import {
   callBridge,
   connectBridge,
+  type Category,
   type TaskBridge,
 } from './bridge';
 import './styles.css';
@@ -30,6 +31,7 @@ type Task = {
   status: TaskStatus;
   plannedDate: string | null;
   dueDate: string | null;
+  categoryId: number | null;
   category: string | null;
   categoryColor: string | null;
   totalSubtasks: number;
@@ -90,6 +92,8 @@ function App() {
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
   const [title, setTitle] = useState('');
   const [subtaskTitle, setSubtaskTitle] = useState('');
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [categoryFilter, setCategoryFilter] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
   const [bridgeError, setBridgeError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -135,6 +139,27 @@ function App() {
     }
   }, [bridge, weekStart]);
 
+  const loadCategories = useCallback(async () => {
+    if (!bridge) return;
+
+    try {
+      const response = await callBridge<{ categories: Category[] }>(
+        bridge.list_categories,
+      );
+      if (response.ok) {
+        setCategories(response.categories);
+      } else {
+        setBridgeError(response.error.message);
+      }
+    } catch (error) {
+      setBridgeError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível carregar as categorias.',
+      );
+    }
+  }, [bridge]);
+
   useEffect(() => {
     connectBridge()
       .then(setBridge)
@@ -150,6 +175,10 @@ function App() {
   useEffect(() => {
     void loadTasks();
   }, [loadTasks]);
+
+  useEffect(() => {
+    void loadCategories();
+  }, [loadCategories]);
 
   function replaceTask(updatedTask: Task) {
     setTasks((current) =>
@@ -179,6 +208,97 @@ function App() {
     setSelectedTaskId(response.task.id);
     setTitle('');
     setNotice('Tarefa criada no backlog.');
+  }
+
+  async function handleCreateCategory(
+    name: string,
+    color: string,
+  ): Promise<boolean> {
+    if (!bridge) return false;
+
+    const response = await callBridge<{ category: Category }>(
+      bridge.create_category,
+      name,
+      color,
+    );
+    if (!response.ok) {
+      setNotice(response.error.message);
+      return false;
+    }
+
+    setCategories((current) => [...current, response.category]);
+    setNotice('Categoria criada.');
+    return true;
+  }
+
+  async function handleUpdateCategory(
+    categoryId: number,
+    name: string,
+    color: string,
+  ): Promise<boolean> {
+    if (!bridge) return false;
+
+    const response = await callBridge<{ category: Category }>(
+      bridge.update_category,
+      categoryId,
+      name,
+      color,
+    );
+    if (!response.ok) {
+      setNotice(response.error.message);
+      return false;
+    }
+
+    setCategories((current) =>
+      current.map((category) =>
+        category.id === response.category.id ? response.category : category,
+      ),
+    );
+    await loadTasks();
+    setNotice('Categoria atualizada.');
+    return true;
+  }
+
+  async function handleArchiveCategory(categoryId: number): Promise<boolean> {
+    if (!bridge) return false;
+
+    const response = await callBridge<{ category: Category }>(
+      bridge.archive_category,
+      categoryId,
+    );
+    if (!response.ok) {
+      setNotice(response.error.message);
+      return false;
+    }
+
+    setCategories((current) =>
+      current.filter((category) => category.id !== categoryId),
+    );
+    if (categoryFilter === categoryId) {
+      setCategoryFilter(null);
+    }
+    setNotice('Categoria arquivada.');
+    return true;
+  }
+
+  async function handleAssignTaskCategory(
+    taskId: number,
+    categoryId: number | null,
+  ) {
+    if (!bridge) return;
+
+    const response = await callBridge<{ task: Task }>(
+      bridge.assign_task_category,
+      taskId,
+      categoryId === null ? '' : String(categoryId),
+    );
+    if (!response.ok) {
+      setNotice(response.error.message);
+      return;
+    }
+
+    replaceTask(response.task);
+    setNotice(categoryId === null ? 'Categoria removida.' : 'Categoria definida.');
   }
 
   async function handleToggleTask(taskId: number) {
@@ -322,6 +442,9 @@ function App() {
   const completedCount = tasks.filter(
     (task) => task.status === 'completed',
   ).length;
+  const visibleTasks = tasks.filter(
+    (task) => categoryFilter === null || task.categoryId === categoryFilter,
+  );
 
   return (
     <main className="app-shell">
@@ -338,6 +461,12 @@ function App() {
             Backlog
           </a>
         </nav>
+        <CategoryManager
+          categories={categories}
+          onCreate={handleCreateCategory}
+          onUpdate={handleUpdateCategory}
+          onArchive={handleArchiveCategory}
+        />
         <div className="sidebar-footer">
           <div className="mini-stat">
             <strong>{completedCount}</strong>
@@ -378,6 +507,25 @@ function App() {
         <div className="week-toolbar">
           <strong>{formatDate(weekStart)}</strong>
           <span className="spacer" />
+          <label className="category-filter" htmlFor="category-filter">
+            <span>Filtrar</span>
+            <select
+              id="category-filter"
+              value={categoryFilter ?? ''}
+              onChange={(event) =>
+                setCategoryFilter(
+                  event.target.value ? Number(event.target.value) : null,
+                )
+              }
+            >
+              <option value="">Todas as categorias</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </label>
           <span className="data-pill">
             {loading ? 'Carregando...' : `${tasks.length} tarefas locais`}
           </span>
@@ -396,7 +544,7 @@ function App() {
 
         <div className="column-board">
           {columns.map((column) => {
-            const columnTasks = tasks.filter(
+            const columnTasks = visibleTasks.filter(
               (task) => task.plannedDate === column.plannedDate,
             );
             return (
@@ -449,6 +597,8 @@ function App() {
             onDueDate={handleSetDueDate}
             onAddSubtask={handleAddSubtask}
             onToggleSubtask={handleToggleSubtask}
+            categories={categories}
+            onCategory={handleAssignTaskCategory}
             activeTaskId={activeTaskId}
             onStartWorkSession={handleStartWorkSession}
             onStopWorkSession={handleStopWorkSession}
@@ -539,6 +689,16 @@ function TaskCard({
         </span>
       </div>
       <h2>{task.title}</h2>
+      {task.category && (
+        <span className="category-label">
+          <span
+            className="category-swatch"
+            style={{ backgroundColor: task.categoryColor ?? '#7A8B99' }}
+            aria-hidden="true"
+          />
+          {task.category}
+        </span>
+      )}
       <div className="task-meta">
         <span>
           {task.totalSubtasks
@@ -571,10 +731,12 @@ function TaskCard({
 function TaskDetails({
   task,
   columns,
+  categories,
   subtaskTitle,
   onSubtaskTitleChange,
   onPlan,
   onDueDate,
+  onCategory,
   onAddSubtask,
   onToggleSubtask,
   activeTaskId,
@@ -583,10 +745,12 @@ function TaskDetails({
 }: {
   task: Task;
   columns: WeekColumn[];
+  categories: Category[];
   subtaskTitle: string;
   onSubtaskTitleChange: (value: string) => void;
   onPlan: (taskId: number, plannedDate: string | null) => void;
   onDueDate: (taskId: number, dueDate: string | null) => void;
+  onCategory: (taskId: number, categoryId: number | null) => void;
   onAddSubtask: (event: FormEvent<HTMLFormElement>) => void;
   onToggleSubtask: (taskId: number, subtaskId: number) => void;
   activeTaskId: number | null;
@@ -631,6 +795,33 @@ function TaskDetails({
               onDueDate(task.id, event.target.value || null)
             }
           />
+        </label>
+        <label className="planning-control" htmlFor="task-category">
+          <span>Categoria</span>
+          <select
+            id="task-category"
+            value={task.categoryId ?? ''}
+            onChange={(event) =>
+              onCategory(
+                task.id,
+                event.target.value ? Number(event.target.value) : null,
+              )
+            }
+          >
+            <option value="">Sem categoria</option>
+            {task.categoryId !== null &&
+              task.category &&
+              !categories.some((category) => category.id === task.categoryId) && (
+                <option value={task.categoryId} disabled>
+                  {task.category} (arquivada)
+                </option>
+              )}
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
+          </select>
         </label>
         {task.dueDate && (
           <button
@@ -728,6 +919,118 @@ function TaskDetails({
           </button>
         </form>
       </div>
+    </section>
+  );
+}
+
+function CategoryManager({
+  categories,
+  onCreate,
+  onUpdate,
+  onArchive,
+}: {
+  categories: Category[];
+  onCreate: (name: string, color: string) => Promise<boolean>;
+  onUpdate: (
+    categoryId: number,
+    name: string,
+    color: string,
+  ) => Promise<boolean>;
+  onArchive: (categoryId: number) => Promise<boolean>;
+}) {
+  const [name, setName] = useState('');
+  const [color, setColor] = useState('#7A8B99');
+  const [editingId, setEditingId] = useState<number | null>(null);
+
+  function beginEdit(category: Category) {
+    setEditingId(category.id);
+    setName(category.name);
+    setColor(category.color);
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setName('');
+    setColor('#7A8B99');
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const succeeded =
+      editingId === null
+        ? await onCreate(name, color)
+        : await onUpdate(editingId, name, color);
+    if (succeeded) {
+      cancelEdit();
+    }
+  }
+
+  async function handleArchive(category: Category) {
+    if (!window.confirm(`Arquivar a categoria ${category.name}?`)) return;
+    await onArchive(category.id);
+    if (editingId === category.id) {
+      cancelEdit();
+    }
+  }
+
+  return (
+    <section className="category-manager" aria-labelledby="category-title">
+      <div className="category-manager-heading">
+        <strong id="category-title">Categorias</strong>
+        {editingId !== null && (
+          <button type="button" onClick={cancelEdit}>
+            Cancelar
+          </button>
+        )}
+      </div>
+      <form className="category-form" onSubmit={handleSubmit}>
+        <label htmlFor="category-name" className="sr-only">
+          Nome da categoria
+        </label>
+        <input
+          id="category-name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder="Nova categoria"
+        />
+        <label htmlFor="category-color" className="sr-only">
+          Cor da categoria
+        </label>
+        <input
+          id="category-color"
+          type="color"
+          value={color}
+          onChange={(event) => setColor(event.target.value)}
+        />
+        <button className="category-submit" type="submit">
+          {editingId === null ? 'Adicionar' : 'Salvar'}
+        </button>
+      </form>
+      <ul className="category-list">
+        {categories.map((category) => (
+          <li key={category.id} className="category-row">
+            <span className="category-row-name">
+              <span
+                className="category-swatch"
+                style={{ backgroundColor: category.color }}
+                aria-hidden="true"
+              />
+              {category.name}
+            </span>
+            <span className="category-actions">
+              <button type="button" onClick={() => beginEdit(category)}>
+                Editar
+              </button>
+              <button type="button" onClick={() => void handleArchive(category)}>
+                Arquivar
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {categories.length === 0 && (
+        <p className="category-empty">Nenhuma categoria ativa.</p>
+      )}
     </section>
   );
 }

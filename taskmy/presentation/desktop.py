@@ -11,7 +11,11 @@ from PySide6.QtWidgets import QApplication, QMainWindow
 
 from taskmy.application.task_use_cases import (
     AddSubtask,
+    AssignTaskCategory,
+    ArchiveCategory,
+    CreateCategory,
     CreateTask,
+    ListCategories,
     ListWeekTasks,
     PlanTask,
     SetDueDate,
@@ -19,6 +23,7 @@ from taskmy.application.task_use_cases import (
     StopWorkSession,
     ToggleTaskCompletion,
     ToggleSubtask,
+    UpdateCategory,
 )
 from taskmy.infrastructure.sqlite_database import (
     SQLiteDatabase,
@@ -45,6 +50,11 @@ def main(argv: list[str] | None = None) -> int:
     repository = SQLiteTaskRepository(database)
     bridge = TaskBridge(
         create_task=CreateTask(repository),
+        create_category=CreateCategory(repository),
+        list_categories=ListCategories(repository),
+        assign_task_category=AssignTaskCategory(repository, repository),
+        update_category=UpdateCategory(repository),
+        archive_category=ArchiveCategory(repository),
         list_week_tasks=ListWeekTasks(repository),
         plan_task=PlanTask(repository),
         set_due_date=SetDueDate(repository),
