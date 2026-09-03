@@ -3,6 +3,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  type DragEvent,
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
@@ -11,12 +12,17 @@ import brandLogo from '../../BrandKit/taskmy.png';
 import {
   callBridge,
   connectBridge,
-  type BridgeResponse,
   type TaskBridge,
 } from './bridge';
 import './styles.css';
 
 type TaskStatus = 'not_started' | 'in_progress' | 'completed';
+
+type Subtask = {
+  id: number;
+  title: string;
+  completed: boolean;
+};
 
 type Task = {
   id: number;
@@ -28,6 +34,7 @@ type Task = {
   totalSubtasks: number;
   completedSubtasks: number;
   openSubtasks: number;
+  subtasks: Subtask[];
 };
 
 type WeekColumn = {
@@ -67,6 +74,7 @@ function App() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
   const [title, setTitle] = useState('');
+  const [subtaskTitle, setSubtaskTitle] = useState('');
   const [notice, setNotice] = useState('');
   const [bridgeError, setBridgeError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -80,6 +88,8 @@ function App() {
     ],
     [weekStart],
   );
+
+  const selectedTask = tasks.find((task) => task.id === selectedTaskId);
 
   const loadTasks = useCallback(async () => {
     if (!bridge) return;
@@ -123,6 +133,14 @@ function App() {
     void loadTasks();
   }, [loadTasks]);
 
+  function replaceTask(updatedTask: Task) {
+    setTasks((current) =>
+      current.map((task) =>
+        task.id === updatedTask.id ? updatedTask : task,
+      ),
+    );
+  }
+
   async function handleCreateTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!bridge || !title.trim()) {
@@ -157,16 +175,81 @@ function App() {
       return;
     }
 
-    setTasks((current) =>
-      current.map((task) =>
-        task.id === response.task.id ? response.task : task,
-      ),
-    );
+    replaceTask(response.task);
     setNotice(
       response.task.status === 'completed'
         ? 'Tarefa concluída.'
         : 'Tarefa reaberta.',
     );
+  }
+
+  async function handlePlanTask(taskId: number, plannedDate: string | null) {
+    if (!bridge) return;
+
+    const response = await callBridge<{ task: Task }>(
+      bridge.plan_task,
+      taskId,
+      plannedDate ?? '',
+    );
+    if (!response.ok) {
+      setNotice(response.error.message);
+      return;
+    }
+
+    replaceTask(response.task);
+    setNotice(
+      plannedDate
+        ? 'Tarefa planejada para este dia.'
+        : 'Tarefa voltou para o backlog.',
+    );
+  }
+
+  async function handleAddSubtask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!bridge || !selectedTask || !subtaskTitle.trim()) {
+      setNotice('Informe um título para criar a subtarefa.');
+      return;
+    }
+
+    const response = await callBridge<{ task: Task }>(
+      bridge.add_subtask,
+      selectedTask.id,
+      subtaskTitle,
+    );
+    if (!response.ok) {
+      setNotice(response.error.message);
+      return;
+    }
+
+    replaceTask(response.task);
+    setSubtaskTitle('');
+    setNotice('Subtarefa adicionada.');
+  }
+
+  async function handleToggleSubtask(taskId: number, subtaskId: number) {
+    if (!bridge) return;
+
+    const response = await callBridge<{ task: Task }>(
+      bridge.toggle_subtask,
+      taskId,
+      subtaskId,
+    );
+    if (!response.ok) {
+      setNotice(response.error.message);
+      return;
+    }
+
+    replaceTask(response.task);
+  }
+
+  async function handleDrop(
+    event: DragEvent<HTMLElement>,
+    plannedDate: string | null,
+  ) {
+    event.preventDefault();
+    const taskId = Number(event.dataTransfer.getData('text/taskmy-id'));
+    if (!Number.isInteger(taskId)) return;
+    await handlePlanTask(taskId, plannedDate);
   }
 
   const completedCount = tasks.filter(
@@ -240,13 +323,22 @@ function App() {
           </div>
         )}
 
+        <p className="planning-hint">
+          Arraste uma tarefa entre as colunas ou selecione o dia no painel da tarefa.
+        </p>
+
         <div className="column-board">
           {columns.map((column) => {
             const columnTasks = tasks.filter(
               (task) => task.plannedDate === column.plannedDate,
             );
             return (
-              <section className="day-column" key={column.label}>
+              <section
+                className="day-column"
+                key={column.label}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => void handleDrop(event, column.plannedDate)}
+              >
                 <div className="column-title">
                   <div>
                     <span className="day-dot" aria-hidden="true" />
@@ -262,6 +354,13 @@ function App() {
                       selected={selectedTaskId === task.id}
                       onSelect={setSelectedTaskId}
                       onToggle={handleToggleTask}
+                      onDragStart={(event, taskId) => {
+                        event.dataTransfer.effectAllowed = 'move';
+                        event.dataTransfer.setData(
+                          'text/taskmy-id',
+                          String(taskId),
+                        );
+                      }}
                     />
                   ))}
                   {columnTasks.length === 0 && (
@@ -272,6 +371,18 @@ function App() {
             );
           })}
         </div>
+
+        {selectedTask && (
+          <TaskDetails
+            task={selectedTask}
+            columns={columns}
+            subtaskTitle={subtaskTitle}
+            onSubtaskTitleChange={setSubtaskTitle}
+            onPlan={handlePlanTask}
+            onAddSubtask={handleAddSubtask}
+            onToggleSubtask={handleToggleSubtask}
+          />
+        )}
       </section>
 
       {notice && (
@@ -293,11 +404,13 @@ function TaskCard({
   selected,
   onSelect,
   onToggle,
+  onDragStart,
 }: {
   task: Task;
   selected: boolean;
   onSelect: (id: number) => void;
   onToggle: (id: number) => void;
+  onDragStart: (event: DragEvent<HTMLElement>, taskId: number) => void;
 }) {
   const statusLabel =
     task.status === 'completed'
@@ -322,8 +435,10 @@ function TaskCard({
       className={`task-card ${task.status === 'completed' ? 'is-done' : ''} ${selected ? 'is-selected' : ''}`}
       onClick={selectCard}
       onKeyDown={handleCardKeyDown}
+      onDragStart={(event) => onDragStart(event, task.id)}
       role="button"
       tabIndex={0}
+      draggable
       aria-label={`Selecionar tarefa ${task.title}`}
       aria-pressed={selected}
     >
@@ -364,6 +479,94 @@ function TaskCard({
         )}
       </div>
     </article>
+  );
+}
+
+function TaskDetails({
+  task,
+  columns,
+  subtaskTitle,
+  onSubtaskTitleChange,
+  onPlan,
+  onAddSubtask,
+  onToggleSubtask,
+}: {
+  task: Task;
+  columns: WeekColumn[];
+  subtaskTitle: string;
+  onSubtaskTitleChange: (value: string) => void;
+  onPlan: (taskId: number, plannedDate: string | null) => void;
+  onAddSubtask: (event: FormEvent<HTMLFormElement>) => void;
+  onToggleSubtask: (taskId: number, subtaskId: number) => void;
+}) {
+  return (
+    <section className="task-details" aria-labelledby="selected-task-title">
+      <div className="detail-heading">
+        <p className="eyebrow">TAREFA SELECIONADA</p>
+        <h2 id="selected-task-title">{task.title}</h2>
+      </div>
+
+      <label className="planning-control" htmlFor="task-planning">
+        <span>Planejar em</span>
+        <select
+          id="task-planning"
+          value={task.plannedDate ?? ''}
+          onChange={(event) =>
+            onPlan(task.id, event.target.value || null)
+          }
+        >
+          {columns.map((column) => (
+            <option key={column.label} value={column.plannedDate ?? ''}>
+              {column.label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <div className="subtask-section">
+        <div className="subtask-heading">
+          <strong>Subtarefas</strong>
+          <span>
+            {task.completedSubtasks}/{task.totalSubtasks} concluídas
+          </span>
+        </div>
+        {task.subtasks.length > 0 ? (
+          <ul className="subtask-list">
+            {task.subtasks.map((subtask) => (
+              <li key={subtask.id}>
+                <button
+                  className={`subtask-toggle ${subtask.completed ? 'is-complete' : ''}`}
+                  type="button"
+                  aria-pressed={subtask.completed}
+                  onClick={() => onToggleSubtask(task.id, subtask.id)}
+                >
+                  <span aria-hidden="true">
+                    {subtask.completed ? '✓' : '○'}
+                  </span>
+                  {subtask.title}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="subtask-empty">Adicione etapas menores para acompanhar o progresso.</p>
+        )}
+        <form className="subtask-form" onSubmit={onAddSubtask}>
+          <label htmlFor="new-subtask-title" className="sr-only">
+            Título da nova subtarefa
+          </label>
+          <input
+            id="new-subtask-title"
+            value={subtaskTitle}
+            onChange={(event) => onSubtaskTitleChange(event.target.value)}
+            placeholder="Nova subtarefa"
+          />
+          <button className="secondary-button" type="submit">
+            Adicionar
+          </button>
+        </form>
+      </div>
+    </section>
   );
 }
 

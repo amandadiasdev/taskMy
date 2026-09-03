@@ -10,9 +10,12 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMainWindow
 
 from taskmy.application.task_use_cases import (
+    AddSubtask,
     CreateTask,
     ListWeekTasks,
+    PlanTask,
     ToggleTaskCompletion,
+    ToggleSubtask,
 )
 from taskmy.infrastructure.sqlite_database import (
     SQLiteDatabase,
@@ -40,6 +43,9 @@ def main(argv: list[str] | None = None) -> int:
     bridge = TaskBridge(
         create_task=CreateTask(repository),
         list_week_tasks=ListWeekTasks(repository),
+        plan_task=PlanTask(repository),
+        add_subtask=AddSubtask(repository),
+        toggle_subtask=ToggleSubtask(repository),
         toggle_task_completion=ToggleTaskCompletion(repository),
     )
 
@@ -70,4 +76,3 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

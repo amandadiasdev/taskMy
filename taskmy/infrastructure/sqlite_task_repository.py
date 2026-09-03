@@ -79,6 +79,66 @@ class SQLiteTaskRepository:
             if cursor.rowcount != 1:
                 raise LookupError(f"Task {task.id} was not found.")
 
+    def plan_task(self, task_id: int, planned_date: date | None) -> Task | None:
+        planned_date_value = (
+            planned_date.isoformat() if planned_date else None
+        )
+        with self._database.connect() as connection:
+            connection.execute(
+                "UPDATE tasks SET planned_date = ? WHERE id = ?",
+                (planned_date_value, task_id),
+            )
+            row = connection.execute(
+                "SELECT * FROM tasks WHERE id = ?",
+                (task_id,),
+            ).fetchone()
+            return self._row_to_task(connection, row) if row else None
+
+    def add_subtask(self, task_id: int, title: str) -> Task | None:
+        subtask = Subtask.create(title)
+        with self._database.connect() as connection:
+            task_row = connection.execute(
+                "SELECT * FROM tasks WHERE id = ?",
+                (task_id,),
+            ).fetchone()
+            if task_row is None:
+                return None
+
+            connection.execute(
+                """
+                INSERT INTO subtasks (task_id, title)
+                VALUES (?, ?)
+                """,
+                (task_id, subtask.title),
+            )
+            return self._row_to_task(connection, task_row)
+
+    def toggle_subtask(self, task_id: int, subtask_id: int) -> Task | None:
+        with self._database.connect() as connection:
+            task_row = connection.execute(
+                "SELECT * FROM tasks WHERE id = ?",
+                (task_id,),
+            ).fetchone()
+            if task_row is None:
+                return None
+
+            task = self._row_to_task(connection, task_row)
+            updated_task = task.toggle_subtask(subtask_id)
+            updated_subtask = next(
+                subtask
+                for subtask in updated_task.subtasks
+                if subtask.id == subtask_id
+            )
+            connection.execute(
+                """
+                UPDATE subtasks
+                SET completed = ?
+                WHERE id = ? AND task_id = ?
+                """,
+                (int(updated_subtask.completed), subtask_id, task_id),
+            )
+            return updated_task
+
     @staticmethod
     def _row_to_task(
         connection: sqlite3.Connection,
@@ -105,7 +165,11 @@ class SQLiteTaskRepository:
             id=row["id"],
             title=row["title"],
             status=TaskStatus(row["status"]),
-            planned_date=row["planned_date"],
+            planned_date=(
+                date.fromisoformat(row["planned_date"])
+                if row["planned_date"]
+                else None
+            ),
             category=row["category"],
             category_color=row["category_color"],
             created_at=_parse_datetime(row["created_at"]),
@@ -117,4 +181,3 @@ class SQLiteTaskRepository:
             subtasks=subtasks,
             sort_order=row["sort_order"],
         )
-

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from enum import StrEnum
 
 
@@ -17,6 +17,14 @@ class TaskDomainError(ValueError):
 
 class EmptyTaskTitle(TaskDomainError):
     """Raised when a task does not have a meaningful title."""
+
+
+class EmptySubtaskTitle(TaskDomainError):
+    """Raised when a subtask does not have a meaningful title."""
+
+
+class SubtaskNotFound(TaskDomainError):
+    """Raised when a task does not contain the requested subtask."""
 
 
 class TaskCompletionBlocked(TaskDomainError):
@@ -35,13 +43,26 @@ class Subtask:
     title: str
     completed: bool = False
 
+    def __post_init__(self) -> None:
+        if not self.title.strip():
+            raise EmptySubtaskTitle()
+        if self.id < 0:
+            raise TaskDomainError("A subtask identifier cannot be negative.")
+
+    @classmethod
+    def create(cls, title: str) -> Subtask:
+        return cls(id=0, title=title.strip())
+
+    def toggle(self) -> Subtask:
+        return replace(self, completed=not self.completed)
+
 
 @dataclass(frozen=True, slots=True)
 class Task:
     id: int
     title: str
     status: TaskStatus = TaskStatus.NOT_STARTED
-    planned_date: str | None = None
+    planned_date: date | None = None
     category: str | None = None
     category_color: str | None = None
     created_at: datetime | None = None
@@ -95,3 +116,19 @@ class Task:
             completed_at=None,
         )
 
+    def plan_for(self, planned_date: date | None) -> Task:
+        return replace(self, planned_date=planned_date)
+
+    def add_subtask(self, subtask: Subtask) -> Task:
+        return replace(self, subtasks=(*self.subtasks, subtask))
+
+    def toggle_subtask(self, subtask_id: int) -> Task:
+        for index, subtask in enumerate(self.subtasks):
+            if subtask.id == subtask_id:
+                updated_subtasks = list(self.subtasks)
+                updated_subtasks[index] = subtask.toggle()
+                return replace(self, subtasks=tuple(updated_subtasks))
+
+        raise SubtaskNotFound(
+            f"Subtask {subtask_id} was not found in task {self.id}."
+        )

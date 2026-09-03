@@ -4,12 +4,20 @@ import json
 from datetime import date
 
 from taskmy.application.task_use_cases import (
+    AddSubtask,
     CreateTask,
     ListWeekTasks,
+    PlanTask,
     TaskNotFound,
+    ToggleSubtask,
     ToggleTaskCompletion,
 )
-from taskmy.domain.task import EmptyTaskTitle, TaskCompletionBlocked
+from taskmy.domain.task import (
+    EmptySubtaskTitle,
+    EmptyTaskTitle,
+    SubtaskNotFound,
+    TaskCompletionBlocked,
+)
 
 try:
     from PySide6.QtCore import QObject, Slot
@@ -46,11 +54,17 @@ class TaskBridge(QObject):
         self,
         create_task: CreateTask,
         list_week_tasks: ListWeekTasks,
+        plan_task: PlanTask,
+        add_subtask: AddSubtask,
+        toggle_subtask: ToggleSubtask,
         toggle_task_completion: ToggleTaskCompletion,
     ) -> None:
         super().__init__()
         self._create_task = create_task
         self._list_week_tasks = list_week_tasks
+        self._plan_task = plan_task
+        self._add_subtask = add_subtask
+        self._toggle_subtask = toggle_subtask
         self._toggle_task_completion = toggle_task_completion
 
     @Slot(str, result=str)
@@ -76,6 +90,57 @@ class TaskBridge(QObject):
                 "Informe um título para criar a tarefa.",
             )
 
+    @Slot(int, str, result=str)
+    def plan_task(self, task_id: int, planned_date: str) -> str:
+        try:
+            parsed_date = (
+                date.fromisoformat(planned_date) if planned_date else None
+            )
+            task = self._plan_task.execute(task_id, parsed_date)
+            return _success(task=task.to_dict())
+        except ValueError:
+            return _failure(
+                "invalid_planned_date",
+                "A data planejada é inválida.",
+            )
+        except TaskNotFound:
+            return _failure(
+                "task_not_found",
+                "A tarefa não foi encontrada.",
+            )
+
+    @Slot(int, str, result=str)
+    def add_subtask(self, task_id: int, title: str) -> str:
+        try:
+            task = self._add_subtask.execute(task_id, title)
+            return _success(task=task.to_dict())
+        except EmptySubtaskTitle:
+            return _failure(
+                "subtask_title_required",
+                "Informe um título para criar a subtarefa.",
+            )
+        except TaskNotFound:
+            return _failure(
+                "task_not_found",
+                "A tarefa não foi encontrada.",
+            )
+
+    @Slot(int, int, result=str)
+    def toggle_subtask(self, task_id: int, subtask_id: int) -> str:
+        try:
+            task = self._toggle_subtask.execute(task_id, subtask_id)
+            return _success(task=task.to_dict())
+        except SubtaskNotFound:
+            return _failure(
+                "subtask_not_found",
+                "A subtarefa não foi encontrada.",
+            )
+        except TaskNotFound:
+            return _failure(
+                "task_not_found",
+                "A tarefa não foi encontrada.",
+            )
+
     @Slot(int, result=str)
     def toggle_task_completion(self, task_id: int) -> str:
         try:
@@ -91,4 +156,3 @@ class TaskBridge(QObject):
                 "task_not_found",
                 "A tarefa não foi encontrada.",
             )
-

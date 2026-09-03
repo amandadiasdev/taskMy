@@ -1,7 +1,9 @@
 import unittest
+from datetime import date
 
 from taskmy.domain.task import (
     Subtask,
+    SubtaskNotFound,
     Task,
     TaskCompletionBlocked,
     TaskStatus,
@@ -41,7 +43,32 @@ class TaskCompletionTests(unittest.TestCase):
         self.assertEqual(reopened_task.status, TaskStatus.NOT_STARTED)
         self.assertIsNone(reopened_task.completed_at)
 
+    def test_planning_does_not_change_task_status(self) -> None:
+        task = Task(id=1, title="Prepare report", status=TaskStatus.IN_PROGRESS)
+
+        planned_task = task.plan_for(date(2026, 9, 8))
+
+        self.assertEqual(planned_task.planned_date, date(2026, 9, 8))
+        self.assertEqual(planned_task.status, TaskStatus.IN_PROGRESS)
+
+    def test_subtask_completion_can_be_toggled(self) -> None:
+        task = Task(
+            id=1,
+            title="Prepare report",
+            subtasks=(Subtask(id=1, title="Review sources"),),
+        )
+
+        updated_task = task.toggle_subtask(1)
+
+        self.assertEqual(updated_task.completed_subtask_count, 1)
+        self.assertEqual(updated_task.open_subtask_count, 0)
+
+    def test_toggling_an_unknown_subtask_fails(self) -> None:
+        task = Task(id=1, title="Prepare report")
+
+        with self.assertRaises(SubtaskNotFound):
+            task.toggle_subtask(99)
+
 
 if __name__ == "__main__":
     unittest.main()
-

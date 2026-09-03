@@ -10,14 +10,17 @@ export type BridgeFailure = {
 
 export type BridgeResponse<T> = BridgeSuccess<T> | BridgeFailure;
 
+type BridgeArgument = string | number;
 type RemoteMethod = (
-  argument: string | number,
-  callback: (payload: string) => void,
+  ...argumentsWithCallback: [...BridgeArgument[], callback: (payload: string) => void]
 ) => void;
 
 export type TaskBridge = {
   list_week_tasks: RemoteMethod;
   create_task: RemoteMethod;
+  plan_task: RemoteMethod;
+  add_subtask: RemoteMethod;
+  toggle_subtask: RemoteMethod;
   toggle_task_completion: RemoteMethod;
 };
 
@@ -69,11 +72,11 @@ export function connectBridge(): Promise<TaskBridge> {
 
 export function callBridge<T>(
   method: RemoteMethod,
-  argument: string | number,
+  ...argumentsToSend: BridgeArgument[]
 ): Promise<BridgeResponse<T>> {
   return new Promise((resolve, reject) => {
     try {
-      method(argument, (payload: string) => {
+      method(...argumentsToSend, (payload: string) => {
         try {
           resolve(JSON.parse(payload) as BridgeResponse<T>);
         } catch (error) {

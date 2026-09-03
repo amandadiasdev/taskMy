@@ -3,8 +3,11 @@ import unittest
 from datetime import date
 
 from taskmy.application.task_use_cases import (
+    AddSubtask,
     CreateTask,
     ListWeekTasks,
+    PlanTask,
+    ToggleSubtask,
     ToggleTaskCompletion,
 )
 from taskmy.domain.task import Subtask, Task
@@ -29,22 +32,55 @@ class InMemoryTaskRepository:
         return self.tasks.get(task_id)
 
     def list_for_week(self, week_start: date) -> list[Task]:
-        week_end = date.fromordinal(week_start.toordinal() + 6).isoformat()
+        week_end = date.fromordinal(week_start.toordinal() + 6)
         return [
             task
             for task in self.tasks.values()
             if task.planned_date is None
-            or week_start.isoformat() <= task.planned_date <= week_end
+            or week_start <= task.planned_date <= week_end
         ]
 
     def save(self, task: Task) -> None:
         self.tasks[task.id] = task
+
+    def plan_task(self, task_id: int, planned_date: date | None) -> Task | None:
+        task = self.tasks.get(task_id)
+        if task is None:
+            return None
+        planned_task = task.plan_for(planned_date)
+        self.tasks[task_id] = planned_task
+        return planned_task
+
+    def add_subtask(self, task_id: int, title: str) -> Task | None:
+        task = self.tasks.get(task_id)
+        if task is None:
+            return None
+        subtask_id = max(
+            (subtask.id for subtask in task.subtasks),
+            default=0,
+        ) + 1
+        updated_task = task.add_subtask(
+            Subtask(id=subtask_id, title=title.strip())
+        )
+        self.tasks[task_id] = updated_task
+        return updated_task
+
+    def toggle_subtask(self, task_id: int, subtask_id: int) -> Task | None:
+        task = self.tasks.get(task_id)
+        if task is None:
+            return None
+        updated_task = task.toggle_subtask(subtask_id)
+        self.tasks[task_id] = updated_task
+        return updated_task
 
 
 def build_bridge(repository: InMemoryTaskRepository) -> TaskBridge:
     return TaskBridge(
         create_task=CreateTask(repository),
         list_week_tasks=ListWeekTasks(repository),
+        plan_task=PlanTask(repository),
+        add_subtask=AddSubtask(repository),
+        toggle_subtask=ToggleSubtask(repository),
         toggle_task_completion=ToggleTaskCompletion(repository),
     )
 
@@ -80,7 +116,40 @@ class TaskBridgeTests(unittest.TestCase):
         )
         self.assertIn("subtarefas", response["error"]["message"])
 
+    def test_bridge_plans_task_without_starting_it(self) -> None:
+        repository = InMemoryTaskRepository([Task(id=1, title="Plan task")])
+        bridge = build_bridge(repository)
+
+        response = json.loads(bridge.plan_task(1, "2026-09-08"))
+
+        self.assertTrue(response["ok"])
+        self.assertEqual(response["task"]["plannedDate"], "2026-09-08")
+        self.assertEqual(response["task"]["status"], "not_started")
+
+    def test_bridge_lists_a_task_planned_in_the_requested_week(self) -> None:
+        repository = InMemoryTaskRepository(
+            [Task(id=1, title="Tuesday task", planned_date=date(2026, 9, 8))]
+        )
+        bridge = build_bridge(repository)
+
+        response = json.loads(bridge.list_week_tasks("2026-09-07"))
+
+        self.assertTrue(response["ok"])
+        self.assertEqual(response["tasks"][0]["plannedDate"], "2026-09-08")
+
+    def test_bridge_adds_and_toggles_subtask(self) -> None:
+        repository = InMemoryTaskRepository([Task(id=1, title="Plan task")])
+        bridge = build_bridge(repository)
+
+        added = json.loads(bridge.add_subtask(1, "Review sources"))
+        toggled = json.loads(bridge.toggle_subtask(1, 1))
+
+        self.assertTrue(added["ok"])
+        self.assertEqual(added["task"]["openSubtasks"], 1)
+        self.assertTrue(toggled["ok"])
+        self.assertEqual(toggled["task"]["completedSubtasks"], 1)
+        self.assertTrue(toggled["task"]["subtasks"][0]["completed"])
+
 
 if __name__ == "__main__":
     unittest.main()
-
