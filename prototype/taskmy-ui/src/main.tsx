@@ -182,7 +182,7 @@ function VariantA({ tasks, onSelectTask, onToggleTask, completed }: LayoutProps 
     <section className="variant variant-a">
       <aside className="sidebar">
         <img className="brand-logo" src={brandLogo} alt="taskMy" />
-        <p className="eyebrow">ESTA SEMANA</p>
+        <p className="eyebrow">// esta semana</p>
         <nav>
           <a className="nav-item active" href="#backlog">▦ <span>Semana</span></a>
           <a className="nav-item" href="#notes">✎ <span>Notas</span></a>
@@ -195,10 +195,11 @@ function VariantA({ tasks, onSelectTask, onToggleTask, completed }: LayoutProps 
       </aside>
       <div className="page-content">
         <header className="page-header">
-          <div><p className="eyebrow">02 A 08 DE SETEMBRO</p><h1>Minha semana</h1></div>
+          <div><p className="eyebrow">// 02 a 08 de setembro</p><h1>Minha semana</h1></div>
           <button className="primary-button">+ Capturar</button>
         </header>
         <div className="week-toolbar"><button>‹</button><strong>Semana 36</strong><button>›</button><span className="spacer" /><span className="timer-pill">◷ 00:35 em andamento</span></div>
+        <div className="activity-strip" aria-label="Atividade recente"><span className="activity-prompt">›</span><span className="activity-ok">●</span><span>última sessão registrada</span><strong>Segurança · 35 min</strong></div>
         <div className="column-board">
           {days.map((day) => (
             <div className="day-column" key={day}>
@@ -223,14 +224,14 @@ function VariantB({ tasks, onSelectTask, onToggleTask, completed }: LayoutProps 
     <section className="variant variant-b">
       <header className="focus-header">
         <div className="brand-mark"><span>task</span>My</div>
-        <div className="focus-date"><p className="eyebrow">TERÇA-FEIRA, 02 DE SETEMBRO</p><h1>Um passo de cada vez.</h1></div>
+        <div className="focus-date"><p className="eyebrow">// terça-feira, 02 de setembro</p><h1>Um passo de cada vez.</h1></div>
         <button className="icon-button">⌕</button>
       </header>
       <div className="focus-metrics"><div><strong>{todayTasks.length}</strong><span>para hoje</span></div><div><strong>{progress}%</strong><span>da semana</span></div><div className="focus-note">◷ <span>35 min registrados hoje</span></div></div>
       <div className="date-strip"><button>‹</button>{['01 Seg', '02 Ter', '03 Qua', '04 Qui', '05 Sex'].map((day, index) => <button className={index === 1 ? 'date-card selected' : 'date-card'} key={day}><small>{day.split(' ')[1]}</small><strong>{day.split(' ')[0]}</strong><span>{tasks.filter((task) => task.day === ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta'][index]).length}</span></button>)}<button>›</button></div>
       <div className="focus-grid">
         <div className="focus-tasks"><div className="section-heading"><h2>Foco de hoje</h2><span>{todayTasks.length} tarefas</span></div>{todayTasks.map((task) => <FocusTask key={task.id} task={task} onToggle={onToggleTask} onSelect={onSelectTask} />)}<button className="wide-ghost">+ Adicionar ao foco</button></div>
-        <aside className="focus-side"><p className="eyebrow">NOTA RÁPIDA</p><h3>O que é importante agora?</h3><p>Terminar o primeiro rascunho antes de abrir uma nova frente.</p><div className="quote-line" /><span className="small-muted">Nota geral, sem tarefa vinculada</span></aside>
+        <aside className="focus-side"><p className="eyebrow">// nota rápida</p><h3>O que é importante agora?</h3><p>Terminar o primeiro rascunho antes de abrir uma nova frente.</p><div className="quote-line" /><span className="small-muted">Nota geral, sem tarefa vinculada</span></aside>
       </div>
     </section>
   );
@@ -242,9 +243,9 @@ function VariantC({ tasks, onSelectTask, onToggleTask, selectedTask }: LayoutPro
 
   return (
     <section className="variant variant-c">
-      <header className="list-header"><div><p className="eyebrow">VISÃO GERAL</p><h1>Todas as tarefas</h1></div><div className="list-actions"><button className="secondary-button">Filtrar</button><button className="primary-button">+ Nova tarefa</button></div></header>
+      <header className="list-header"><div><p className="eyebrow">// visão geral</p><h1>Todas as tarefas</h1></div><div className="list-actions"><button className="secondary-button">Filtrar</button><button className="primary-button">+ Nova tarefa</button></div></header>
       <div className="list-summary"><span><strong>{tasks.length}</strong> tarefas</span><span><strong>{estimated / 60}h</strong> estimadas</span><span><strong>{spent} min</strong> realizados</span><span className="search-box">⌕ Pesquisar tarefas</span></div>
-      <div className="list-layout"><div className="task-table"><div className="table-head"><span>TAREFA</span><span>CATEGORIA</span><span>PLANEJAMENTO</span><span>PRIORIDADE</span></div>{tasks.map((task) => <ListRow key={task.id} task={task} active={selectedTask.id === task.id} onSelect={onSelectTask} onToggle={onToggleTask} />)}</div><aside className="detail-panel"><p className="eyebrow">DETALHES</p><h2>{selectedTask.title}</h2><span className="category-chip" style={{ background: selectedTask.categoryColor }}>{selectedTask.category}</span><div className="detail-block"><span className="small-muted">Progresso</span><strong>{selectedTask.subtasks.length ? `${selectedTask.subtasks.filter((item) => item.done).length}/${selectedTask.subtasks.length} subtarefas` : 'Sem subtarefas'}</strong></div><div className="detail-block"><span className="small-muted">Tempo</span><strong>{selectedTask.spent} de {selectedTask.estimate} min</strong></div><button className="detail-complete" onClick={() => onToggleTask(selectedTask.id)}>{selectedTask.status === 'done' ? '↶ Reabrir tarefa' : '✓ Concluir tarefa'}</button></aside></div>
+      <div className="list-layout"><div className="task-table"><div className="table-head"><span>TAREFA</span><span>CATEGORIA</span><span>PLANEJAMENTO</span><span>PRIORIDADE</span></div>{tasks.map((task) => <ListRow key={task.id} task={task} active={selectedTask.id === task.id} onSelect={onSelectTask} onToggle={onToggleTask} />)}</div><aside className="detail-panel"><p className="eyebrow">// detalhes</p><h2>{selectedTask.title}</h2><span className="category-chip" style={{ background: selectedTask.categoryColor }}>{selectedTask.category}</span><div className="detail-block"><span className="small-muted">Progresso</span><strong>{selectedTask.subtasks.length ? `${selectedTask.subtasks.filter((item) => item.done).length}/${selectedTask.subtasks.length} subtarefas` : 'Sem subtarefas'}</strong></div><div className="detail-block"><span className="small-muted">Tempo</span><strong>{selectedTask.spent} de {selectedTask.estimate} min</strong></div><button className="detail-complete" onClick={() => onToggleTask(selectedTask.id)}>{selectedTask.status === 'done' ? '↶ Reabrir tarefa' : '✓ Concluir tarefa'}</button></aside></div>
     </section>
   );
 }
