@@ -29,3 +29,6 @@ class TaskRepository(Protocol):
 
     def toggle_subtask(self, task_id: int, subtask_id: int) -> Task | None:
         ...
+
+    def set_due_date(self, task_id: int, due_date: date | None) -> Task | None:
+        ...

@@ -14,6 +14,7 @@ from taskmy.application.task_use_cases import (
     CreateTask,
     ListWeekTasks,
     PlanTask,
+    SetDueDate,
     ToggleTaskCompletion,
     ToggleSubtask,
 )
@@ -44,6 +45,7 @@ def main(argv: list[str] | None = None) -> int:
         create_task=CreateTask(repository),
         list_week_tasks=ListWeekTasks(repository),
         plan_task=PlanTask(repository),
+        set_due_date=SetDueDate(repository),
         add_subtask=AddSubtask(repository),
         toggle_subtask=ToggleSubtask(repository),
         toggle_task_completion=ToggleTaskCompletion(repository),

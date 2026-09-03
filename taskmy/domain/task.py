@@ -63,6 +63,7 @@ class Task:
     title: str
     status: TaskStatus = TaskStatus.NOT_STARTED
     planned_date: date | None = None
+    due_date: date | None = None
     category: str | None = None
     category_color: str | None = None
     created_at: datetime | None = None
@@ -118,6 +119,23 @@ class Task:
 
     def plan_for(self, planned_date: date | None) -> Task:
         return replace(self, planned_date=planned_date)
+
+    def with_due_date(self, due_date: date | None) -> Task:
+        return replace(self, due_date=due_date)
+
+    def is_planning_missed(self, reference_date: date) -> bool:
+        return (
+            self.status is not TaskStatus.COMPLETED
+            and self.planned_date is not None
+            and self.planned_date < reference_date
+        )
+
+    def is_overdue(self, reference_date: date) -> bool:
+        return (
+            self.status is not TaskStatus.COMPLETED
+            and self.due_date is not None
+            and self.due_date < reference_date
+        )
 
     def add_subtask(self, subtask: Subtask) -> Task:
         return replace(self, subtasks=(*self.subtasks, subtask))

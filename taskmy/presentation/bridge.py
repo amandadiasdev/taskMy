@@ -8,6 +8,7 @@ from taskmy.application.task_use_cases import (
     CreateTask,
     ListWeekTasks,
     PlanTask,
+    SetDueDate,
     TaskNotFound,
     ToggleSubtask,
     ToggleTaskCompletion,
@@ -55,6 +56,7 @@ class TaskBridge(QObject):
         create_task: CreateTask,
         list_week_tasks: ListWeekTasks,
         plan_task: PlanTask,
+        set_due_date: SetDueDate,
         add_subtask: AddSubtask,
         toggle_subtask: ToggleSubtask,
         toggle_task_completion: ToggleTaskCompletion,
@@ -63,6 +65,7 @@ class TaskBridge(QObject):
         self._create_task = create_task
         self._list_week_tasks = list_week_tasks
         self._plan_task = plan_task
+        self._set_due_date = set_due_date
         self._add_subtask = add_subtask
         self._toggle_subtask = toggle_subtask
         self._toggle_task_completion = toggle_task_completion
@@ -102,6 +105,23 @@ class TaskBridge(QObject):
             return _failure(
                 "invalid_planned_date",
                 "A data planejada é inválida.",
+            )
+        except TaskNotFound:
+            return _failure(
+                "task_not_found",
+                "A tarefa não foi encontrada.",
+            )
+
+    @Slot(int, str, result=str)
+    def set_due_date(self, task_id: int, due_date: str) -> str:
+        try:
+            parsed_date = date.fromisoformat(due_date) if due_date else None
+            task = self._set_due_date.execute(task_id, parsed_date)
+            return _success(task=task.to_dict())
+        except ValueError:
+            return _failure(
+                "invalid_due_date",
+                "O prazo final é inválido.",
             )
         except TaskNotFound:
             return _failure(

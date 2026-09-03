@@ -224,6 +224,34 @@ h2 {
   font-size: 12px;
 }
 
+.task-alerts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.planning-missed-label,
+.overdue-label {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 4px 7px;
+  border-radius: 999px;
+}
+
+.planning-missed-label {
+  background: #fff0c2;
+  color: #795b00;
+}
+
+.overdue-label {
+  background: var(--blush);
+  color: #713b37;
+}
+
 .column-board {
   display: grid;
   grid-template-columns: repeat(3, minmax(200px, 1fr));
@@ -380,6 +408,12 @@ h2 {
   margin-bottom: 0;
 }
 
+.detail-controls {
+  display: grid;
+  gap: 11px;
+  align-content: start;
+}
+
 .planning-control {
   display: grid;
   gap: 7px;
@@ -390,6 +424,7 @@ h2 {
 }
 
 .planning-control select,
+.planning-control input,
 .subtask-form input {
   width: 100%;
   padding: 10px 11px;
@@ -397,6 +432,40 @@ h2 {
   border-radius: 9px;
   background: #fff;
   color: var(--ink);
+}
+
+.clear-date-button {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--focus);
+  font-size: 11px;
+  font-weight: 800;
+  text-decoration: underline;
+}
+
+.clear-date-button:hover {
+  color: var(--ink);
+}
+
+.detail-alerts {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 8px;
+  color: #713b37;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.detail-alerts span {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #fff0c2;
 }
 
 .subtask-section {

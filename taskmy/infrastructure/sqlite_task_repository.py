@@ -94,6 +94,19 @@ class SQLiteTaskRepository:
             ).fetchone()
             return self._row_to_task(connection, row) if row else None
 
+    def set_due_date(self, task_id: int, due_date: date | None) -> Task | None:
+        due_date_value = due_date.isoformat() if due_date else None
+        with self._database.connect() as connection:
+            connection.execute(
+                "UPDATE tasks SET due_date = ? WHERE id = ?",
+                (due_date_value, task_id),
+            )
+            row = connection.execute(
+                "SELECT * FROM tasks WHERE id = ?",
+                (task_id,),
+            ).fetchone()
+            return self._row_to_task(connection, row) if row else None
+
     def add_subtask(self, task_id: int, title: str) -> Task | None:
         subtask = Subtask.create(title)
         with self._database.connect() as connection:
@@ -168,6 +181,11 @@ class SQLiteTaskRepository:
             planned_date=(
                 date.fromisoformat(row["planned_date"])
                 if row["planned_date"]
+                else None
+            ),
+            due_date=(
+                date.fromisoformat(row["due_date"])
+                if row["due_date"]
                 else None
             ),
             category=row["category"],

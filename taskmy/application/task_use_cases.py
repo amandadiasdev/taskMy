@@ -44,15 +44,23 @@ class TaskView:
     title: str
     status: str
     planned_date: str | None
+    due_date: str | None
     category: str | None
     category_color: str | None
     total_subtasks: int
     completed_subtasks: int
     open_subtasks: int
     subtasks: tuple[SubtaskView, ...]
+    planning_missed: bool
+    overdue: bool
 
     @classmethod
-    def from_task(cls, task: Task) -> TaskView:
+    def from_task(
+        cls,
+        task: Task,
+        reference_date: date | None = None,
+    ) -> TaskView:
+        current_date = reference_date or date.today()
         return cls(
             id=task.id,
             title=task.title,
@@ -61,6 +69,9 @@ class TaskView:
                 task.planned_date.isoformat()
                 if task.planned_date
                 else None
+            ),
+            due_date=(
+                task.due_date.isoformat() if task.due_date else None
             ),
             category=task.category,
             category_color=task.category_color,
@@ -71,6 +82,8 @@ class TaskView:
                 SubtaskView.from_subtask(subtask)
                 for subtask in task.subtasks
             ),
+            planning_missed=task.is_planning_missed(current_date),
+            overdue=task.is_overdue(current_date),
         )
 
     def to_dict(self) -> dict[str, object]:
@@ -79,12 +92,15 @@ class TaskView:
             "title": self.title,
             "status": self.status,
             "plannedDate": self.planned_date,
+            "dueDate": self.due_date,
             "category": self.category,
             "categoryColor": self.category_color,
             "totalSubtasks": self.total_subtasks,
             "completedSubtasks": self.completed_subtasks,
             "openSubtasks": self.open_subtasks,
             "subtasks": [subtask.to_dict() for subtask in self.subtasks],
+            "planningMissed": self.planning_missed,
+            "overdue": self.overdue,
         }
 
 
@@ -113,6 +129,17 @@ class PlanTask:
 
     def execute(self, task_id: int, planned_date: date | None) -> TaskView:
         task = self._repository.plan_task(task_id, planned_date)
+        if task is None:
+            raise TaskNotFound(f"Task {task_id} was not found.")
+        return TaskView.from_task(task)
+
+
+class SetDueDate:
+    def __init__(self, repository: TaskRepository) -> None:
+        self._repository = repository
+
+    def execute(self, task_id: int, due_date: date | None) -> TaskView:
+        task = self._repository.set_due_date(task_id, due_date)
         if task is None:
             raise TaskNotFound(f"Task {task_id} was not found.")
         return TaskView.from_task(task)
@@ -164,6 +191,7 @@ __all__ = [
     "CreateTask",
     "ListWeekTasks",
     "PlanTask",
+    "SetDueDate",
     "SubtaskView",
     "TaskCompletionBlocked",
     "TaskNotFound",

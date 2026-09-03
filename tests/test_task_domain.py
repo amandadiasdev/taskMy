@@ -69,6 +69,26 @@ class TaskCompletionTests(unittest.TestCase):
         with self.assertRaises(SubtaskNotFound):
             task.toggle_subtask(99)
 
+    def test_planning_missed_and_overdue_are_independent(self) -> None:
+        task = Task(
+            id=1,
+            title="Prepare report",
+            planned_date=date(2026, 9, 1),
+            due_date=date(2026, 9, 10),
+        )
+
+        self.assertTrue(task.is_planning_missed(date(2026, 9, 3)))
+        self.assertFalse(task.is_overdue(date(2026, 9, 3)))
+
+    def test_completed_task_is_not_overdue(self) -> None:
+        task = Task(
+            id=1,
+            title="Prepare report",
+            due_date=date(2026, 9, 1),
+        ).complete()
+
+        self.assertFalse(task.is_overdue(date(2026, 9, 3)))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,7 @@ from taskmy.application.task_use_cases import (
     CreateTask,
     ListWeekTasks,
     PlanTask,
+    SetDueDate,
     ToggleSubtask,
     ToggleTaskCompletion,
 )
@@ -73,12 +74,21 @@ class InMemoryTaskRepository:
         self.tasks[task_id] = updated_task
         return updated_task
 
+    def set_due_date(self, task_id: int, due_date: date | None) -> Task | None:
+        task = self.tasks.get(task_id)
+        if task is None:
+            return None
+        updated_task = task.with_due_date(due_date)
+        self.tasks[task_id] = updated_task
+        return updated_task
+
 
 def build_bridge(repository: InMemoryTaskRepository) -> TaskBridge:
     return TaskBridge(
         create_task=CreateTask(repository),
         list_week_tasks=ListWeekTasks(repository),
         plan_task=PlanTask(repository),
+        set_due_date=SetDueDate(repository),
         add_subtask=AddSubtask(repository),
         toggle_subtask=ToggleSubtask(repository),
         toggle_task_completion=ToggleTaskCompletion(repository),
@@ -149,6 +159,25 @@ class TaskBridgeTests(unittest.TestCase):
         self.assertTrue(toggled["ok"])
         self.assertEqual(toggled["task"]["completedSubtasks"], 1)
         self.assertTrue(toggled["task"]["subtasks"][0]["completed"])
+
+    def test_bridge_sets_due_date_without_changing_planning_or_status(self) -> None:
+        repository = InMemoryTaskRepository(
+            [
+                Task(
+                    id=1,
+                    title="Deadline task",
+                    planned_date=date(2026, 9, 8),
+                )
+            ]
+        )
+        bridge = build_bridge(repository)
+
+        response = json.loads(bridge.set_due_date(1, "2026-09-30"))
+
+        self.assertTrue(response["ok"])
+        self.assertEqual(response["task"]["dueDate"], "2026-09-30")
+        self.assertEqual(response["task"]["plannedDate"], "2026-09-08")
+        self.assertEqual(response["task"]["status"], "not_started")
 
 
 if __name__ == "__main__":

@@ -29,12 +29,15 @@ type Task = {
   title: string;
   status: TaskStatus;
   plannedDate: string | null;
+  dueDate: string | null;
   category: string | null;
   categoryColor: string | null;
   totalSubtasks: number;
   completedSubtasks: number;
   openSubtasks: number;
   subtasks: Subtask[];
+  planningMissed: boolean;
+  overdue: boolean;
 };
 
 type WeekColumn = {
@@ -202,6 +205,23 @@ function App() {
         ? 'Tarefa planejada para este dia.'
         : 'Tarefa voltou para o backlog.',
     );
+  }
+
+  async function handleSetDueDate(taskId: number, dueDate: string | null) {
+    if (!bridge) return;
+
+    const response = await callBridge<{ task: Task }>(
+      bridge.set_due_date,
+      taskId,
+      dueDate ?? '',
+    );
+    if (!response.ok) {
+      setNotice(response.error.message);
+      return;
+    }
+
+    replaceTask(response.task);
+    setNotice(dueDate ? 'Prazo final definido.' : 'Prazo final removido.');
   }
 
   async function handleAddSubtask(event: FormEvent<HTMLFormElement>) {
@@ -379,6 +399,7 @@ function App() {
             subtaskTitle={subtaskTitle}
             onSubtaskTitleChange={setSubtaskTitle}
             onPlan={handlePlanTask}
+            onDueDate={handleSetDueDate}
             onAddSubtask={handleAddSubtask}
             onToggleSubtask={handleToggleSubtask}
           />
@@ -478,6 +499,20 @@ function TaskCard({
           <span className="blocked-label">{task.openSubtasks} aberta(s)</span>
         )}
       </div>
+      {(task.planningMissed || task.overdue) && (
+        <div className="task-alerts" aria-label="Alertas da tarefa">
+          {task.planningMissed && (
+            <span className="planning-missed-label">
+              <span aria-hidden="true">⚠</span> Planejamento perdido
+            </span>
+          )}
+          {task.overdue && (
+            <span className="overdue-label">
+              <span aria-hidden="true">⌛</span> Prazo vencido
+            </span>
+          )}
+        </div>
+      )}
     </article>
   );
 }
@@ -488,6 +523,7 @@ function TaskDetails({
   subtaskTitle,
   onSubtaskTitleChange,
   onPlan,
+  onDueDate,
   onAddSubtask,
   onToggleSubtask,
 }: {
@@ -496,6 +532,7 @@ function TaskDetails({
   subtaskTitle: string;
   onSubtaskTitleChange: (value: string) => void;
   onPlan: (taskId: number, plannedDate: string | null) => void;
+  onDueDate: (taskId: number, dueDate: string | null) => void;
   onAddSubtask: (event: FormEvent<HTMLFormElement>) => void;
   onToggleSubtask: (taskId: number, subtaskId: number) => void;
 }) {
@@ -506,22 +543,59 @@ function TaskDetails({
         <h2 id="selected-task-title">{task.title}</h2>
       </div>
 
-      <label className="planning-control" htmlFor="task-planning">
-        <span>Planejar em</span>
-        <select
-          id="task-planning"
-          value={task.plannedDate ?? ''}
-          onChange={(event) =>
-            onPlan(task.id, event.target.value || null)
-          }
-        >
-          {columns.map((column) => (
-            <option key={column.label} value={column.plannedDate ?? ''}>
-              {column.label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="detail-controls">
+        <label className="planning-control" htmlFor="task-planning">
+          <span>Planejar em</span>
+          <select
+            id="task-planning"
+            value={task.plannedDate ?? ''}
+            onChange={(event) =>
+              onPlan(task.id, event.target.value || null)
+            }
+          >
+            {columns.map((column) => (
+              <option key={column.label} value={column.plannedDate ?? ''}>
+                {column.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="planning-control" htmlFor="task-due-date">
+          <span>Prazo final</span>
+          <input
+            id="task-due-date"
+            type="date"
+            value={task.dueDate ?? ''}
+            onChange={(event) =>
+              onDueDate(task.id, event.target.value || null)
+            }
+          />
+        </label>
+        {task.dueDate && (
+          <button
+            className="clear-date-button"
+            type="button"
+            onClick={() => onDueDate(task.id, null)}
+          >
+            Remover prazo final
+          </button>
+        )}
+      </div>
+
+      {(task.planningMissed || task.overdue) && (
+        <div className="detail-alerts" role="status">
+          {task.planningMissed && (
+            <span>
+              <span aria-hidden="true">⚠</span> Planejamento perdido
+            </span>
+          )}
+          {task.overdue && (
+            <span>
+              <span aria-hidden="true">⌛</span> Prazo vencido
+            </span>
+          )}
+        </div>
+      )}
 
       <div className="subtask-section">
         <div className="subtask-heading">

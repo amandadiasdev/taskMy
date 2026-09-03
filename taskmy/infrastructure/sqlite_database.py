@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 
 
-LATEST_SCHEMA_VERSION = 1
+LATEST_SCHEMA_VERSION = 2
 
 
 def default_database_path() -> Path:
@@ -50,6 +50,10 @@ class SQLiteDatabase:
 
             if current_version < 1:
                 self._apply_schema_v1(connection)
+                current_version = 1
+
+            if current_version < 2:
+                self._apply_schema_v2(connection)
 
     @staticmethod
     def _apply_schema_v1(connection: sqlite3.Connection) -> None:
@@ -70,6 +74,7 @@ class SQLiteDatabase:
             )
             """
         )
+
         connection.execute(
             """
             CREATE TABLE subtasks (
@@ -89,3 +94,12 @@ class SQLiteDatabase:
             """
         )
 
+    @staticmethod
+    def _apply_schema_v2(connection: sqlite3.Connection) -> None:
+        connection.execute("ALTER TABLE tasks ADD COLUMN due_date TEXT")
+        connection.execute(
+            """
+            INSERT INTO schema_migrations (version, applied_at)
+            VALUES (2, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            """
+        )
