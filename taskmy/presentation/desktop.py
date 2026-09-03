@@ -15,6 +15,8 @@ from taskmy.application.task_use_cases import (
     ListWeekTasks,
     PlanTask,
     SetDueDate,
+    StartWorkSession,
+    StopWorkSession,
     ToggleTaskCompletion,
     ToggleSubtask,
 )
@@ -46,6 +48,8 @@ def main(argv: list[str] | None = None) -> int:
         list_week_tasks=ListWeekTasks(repository),
         plan_task=PlanTask(repository),
         set_due_date=SetDueDate(repository),
+        start_work_session=StartWorkSession(repository),
+        stop_work_session=StopWorkSession(repository),
         add_subtask=AddSubtask(repository),
         toggle_subtask=ToggleSubtask(repository),
         toggle_task_completion=ToggleTaskCompletion(repository),

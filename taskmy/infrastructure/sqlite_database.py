@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 
 
-LATEST_SCHEMA_VERSION = 2
+LATEST_SCHEMA_VERSION = 3
 
 
 def default_database_path() -> Path:
@@ -54,6 +54,10 @@ class SQLiteDatabase:
 
             if current_version < 2:
                 self._apply_schema_v2(connection)
+                current_version = 2
+
+            if current_version < 3:
+                self._apply_schema_v3(connection)
 
     @staticmethod
     def _apply_schema_v1(connection: sqlite3.Connection) -> None:
@@ -101,5 +105,34 @@ class SQLiteDatabase:
             """
             INSERT INTO schema_migrations (version, applied_at)
             VALUES (2, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            """
+        )
+
+    @staticmethod
+    def _apply_schema_v3(connection: sqlite3.Connection) -> None:
+        connection.execute(
+            """
+            CREATE TABLE work_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_id INTEGER NOT NULL,
+                started_at TEXT NOT NULL,
+                ended_at TEXT,
+                historical_category TEXT,
+                CHECK (ended_at IS NULL OR ended_at > started_at),
+                FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE RESTRICT
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE UNIQUE INDEX one_active_work_session
+            ON work_sessions ((1))
+            WHERE ended_at IS NULL
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO schema_migrations (version, applied_at)
+            VALUES (3, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
             """
         )

@@ -449,6 +449,56 @@ h2 {
   color: var(--ink);
 }
 
+.time-tracking-panel {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #c9e1e5;
+  border-radius: 10px;
+  background: #edf8fa;
+}
+
+.time-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.time-summary strong {
+  color: var(--ink);
+  font-size: 18px;
+}
+
+.time-button {
+  padding: 10px 14px;
+  border: 1px solid var(--focus);
+  border-radius: 9px;
+  background: var(--focus);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.time-button:hover {
+  background: var(--ink);
+}
+
+.time-button.is-active {
+  border-color: #a9635d;
+  background: var(--blush);
+  color: var(--ink);
+}
+
+.time-tracking-panel small {
+  color: #6d5551;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 .detail-alerts {
   display: flex;
   flex-wrap: wrap;

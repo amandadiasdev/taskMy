@@ -20,6 +20,8 @@ export type TaskBridge = {
   create_task: RemoteMethod;
   plan_task: RemoteMethod;
   set_due_date: RemoteMethod;
+  start_work_session: RemoteMethod;
+  stop_work_session: RemoteMethod;
   add_subtask: RemoteMethod;
   toggle_subtask: RemoteMethod;
   toggle_task_completion: RemoteMethod;

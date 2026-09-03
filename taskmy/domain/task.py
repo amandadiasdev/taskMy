@@ -4,6 +4,8 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone
 from enum import StrEnum
 
+from taskmy.domain.work_session import WorkSession
+
 
 class TaskStatus(StrEnum):
     NOT_STARTED = "not_started"
@@ -34,6 +36,15 @@ class TaskCompletionBlocked(TaskDomainError):
         self.open_subtask_count = open_subtask_count
         super().__init__(
             "A task cannot be completed while it has open subtasks."
+        )
+
+
+class TaskStartBlocked(TaskDomainError):
+    """Raised when a completed task cannot start a work session."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "A completed task cannot start a work session."
         )
 
 
@@ -69,6 +80,7 @@ class Task:
     created_at: datetime | None = None
     completed_at: datetime | None = None
     subtasks: tuple[Subtask, ...] = ()
+    work_sessions: tuple[WorkSession, ...] = ()
     sort_order: int = 0
 
     def __post_init__(self) -> None:
@@ -93,6 +105,25 @@ class Task:
     def completed_subtask_count(self) -> int:
         return sum(subtask.completed for subtask in self.subtasks)
 
+    @property
+    def actual_time_seconds(self) -> int:
+        return sum(
+            session.duration_seconds
+            for session in self.work_sessions
+            if session.ended_at is not None
+        )
+
+    @property
+    def active_work_session(self) -> WorkSession | None:
+        return next(
+            (
+                session
+                for session in self.work_sessions
+                if session.ended_at is None
+            ),
+            None,
+        )
+
     def complete(self) -> Task:
         open_subtask_count = self.open_subtask_count
         if open_subtask_count:
@@ -116,6 +147,14 @@ class Task:
             status=TaskStatus.NOT_STARTED,
             completed_at=None,
         )
+
+    def start(self) -> Task:
+        if self.status is TaskStatus.COMPLETED:
+            raise TaskStartBlocked()
+        if self.status is TaskStatus.IN_PROGRESS:
+            return self
+
+        return replace(self, status=TaskStatus.IN_PROGRESS)
 
     def plan_for(self, planned_date: date | None) -> Task:
         return replace(self, planned_date=planned_date)

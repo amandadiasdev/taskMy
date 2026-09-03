@@ -36,6 +36,8 @@ type Task = {
   completedSubtasks: number;
   openSubtasks: number;
   subtasks: Subtask[];
+  actualTimeSeconds: number;
+  activeWorkSessionId: number | null;
   planningMissed: boolean;
   overdue: boolean;
 };
@@ -72,6 +74,16 @@ function formatDate(value: Date): string {
   }).format(value);
 }
 
+function formatDuration(totalSeconds: number): string {
+  const totalMinutes = Math.floor(totalSeconds / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours > 0) {
+    return `${hours}h ${minutes}min`;
+  }
+  return `${minutes} min`;
+}
+
 function App() {
   const [bridge, setBridge] = useState<TaskBridge | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -93,6 +105,9 @@ function App() {
   );
 
   const selectedTask = tasks.find((task) => task.id === selectedTaskId);
+  const activeTaskId = tasks.find(
+    (task) => task.activeWorkSessionId !== null,
+  )?.id ?? null;
 
   const loadTasks = useCallback(async () => {
     if (!bridge) return;
@@ -262,6 +277,38 @@ function App() {
     replaceTask(response.task);
   }
 
+  async function handleStartWorkSession(taskId: number) {
+    if (!bridge) return;
+
+    const response = await callBridge<{ task: Task }>(
+      bridge.start_work_session,
+      taskId,
+    );
+    if (!response.ok) {
+      setNotice(response.error.message);
+      return;
+    }
+
+    replaceTask(response.task);
+    setNotice('Sessão de trabalho iniciada.');
+  }
+
+  async function handleStopWorkSession(taskId: number) {
+    if (!bridge) return;
+
+    const response = await callBridge<{ task: Task }>(
+      bridge.stop_work_session,
+      taskId,
+    );
+    if (!response.ok) {
+      setNotice(response.error.message);
+      return;
+    }
+
+    replaceTask(response.task);
+    setNotice('Sessão de trabalho encerrada.');
+  }
+
   async function handleDrop(
     event: DragEvent<HTMLElement>,
     plannedDate: string | null,
@@ -402,6 +449,9 @@ function App() {
             onDueDate={handleSetDueDate}
             onAddSubtask={handleAddSubtask}
             onToggleSubtask={handleToggleSubtask}
+            activeTaskId={activeTaskId}
+            onStartWorkSession={handleStartWorkSession}
+            onStopWorkSession={handleStopWorkSession}
           />
         )}
       </section>
@@ -498,6 +548,7 @@ function TaskCard({
         {task.openSubtasks > 0 && (
           <span className="blocked-label">{task.openSubtasks} aberta(s)</span>
         )}
+        <span>{formatDuration(task.actualTimeSeconds)} realizados</span>
       </div>
       {(task.planningMissed || task.overdue) && (
         <div className="task-alerts" aria-label="Alertas da tarefa">
@@ -526,6 +577,9 @@ function TaskDetails({
   onDueDate,
   onAddSubtask,
   onToggleSubtask,
+  activeTaskId,
+  onStartWorkSession,
+  onStopWorkSession,
 }: {
   task: Task;
   columns: WeekColumn[];
@@ -535,7 +589,14 @@ function TaskDetails({
   onDueDate: (taskId: number, dueDate: string | null) => void;
   onAddSubtask: (event: FormEvent<HTMLFormElement>) => void;
   onToggleSubtask: (taskId: number, subtaskId: number) => void;
+  activeTaskId: number | null;
+  onStartWorkSession: (taskId: number) => void;
+  onStopWorkSession: (taskId: number) => void;
 }) {
+  const sessionIsActive = task.activeWorkSessionId !== null;
+  const anotherSessionIsActive =
+    activeTaskId !== null && activeTaskId !== task.id;
+
   return (
     <section className="task-details" aria-labelledby="selected-task-title">
       <div className="detail-heading">
@@ -580,6 +641,33 @@ function TaskDetails({
             Remover prazo final
           </button>
         )}
+        <div className="time-tracking-panel" aria-live="polite">
+          <div className="time-summary">
+            <span>Tempo realizado</span>
+            <strong>{formatDuration(task.actualTimeSeconds)}</strong>
+          </div>
+          <button
+            className={`time-button ${sessionIsActive ? 'is-active' : ''}`}
+            type="button"
+            disabled={
+              !sessionIsActive &&
+              (anotherSessionIsActive || task.status === 'completed')
+            }
+            onClick={() =>
+              sessionIsActive
+                ? onStopWorkSession(task.id)
+                : onStartWorkSession(task.id)
+            }
+          >
+            {sessionIsActive ? 'Parar sessão' : 'Iniciar sessão'}
+          </button>
+          {anotherSessionIsActive && (
+            <small>Encerre a sessão ativa antes de iniciar outra.</small>
+          )}
+          {task.status === 'completed' && !sessionIsActive && (
+            <small>Reabra a tarefa para iniciar uma sessão.</small>
+          )}
+        </div>
       </div>
 
       {(task.planningMissed || task.overdue) && (

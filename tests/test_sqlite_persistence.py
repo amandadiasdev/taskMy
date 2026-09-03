@@ -1,9 +1,10 @@
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from taskmy.domain.task import TaskStatus
+from taskmy.domain.work_session import WorkSession
 from taskmy.infrastructure.sqlite_database import SQLiteDatabase
 from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
 
@@ -57,7 +58,7 @@ class SQLitePersistenceTests(unittest.TestCase):
             self.assertEqual(restored_task.completed_subtask_count, 1)
             self.assertEqual(restored_task.open_subtask_count, 0)
 
-    def test_schema_v2_migrates_a_v1_database(self) -> None:
+    def test_latest_schema_migrates_a_v1_database(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             database = SQLiteDatabase(Path(directory) / "taskmy.sqlite3")
 
@@ -80,12 +81,50 @@ class SQLitePersistenceTests(unittest.TestCase):
                     row["name"]
                     for row in connection.execute("PRAGMA table_info(tasks)")
                 }
+                tables = {
+                    row["name"]
+                    for row in connection.execute(
+                        "SELECT name FROM sqlite_master WHERE type = 'table'"
+                    )
+                }
                 version = connection.execute(
                     "SELECT MAX(version) FROM schema_migrations"
                 ).fetchone()[0]
 
             self.assertIn("due_date", columns)
-            self.assertEqual(version, 2)
+            self.assertIn("work_sessions", tables)
+            self.assertEqual(version, 3)
+
+    def test_work_session_duration_survives_a_new_repository_instance(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "taskmy.sqlite3"
+            first_repository = SQLiteTaskRepository(
+                SQLiteDatabase(database_path)
+            )
+            task = first_repository.create("Persist work time")
+            started_at = datetime(2026, 9, 3, 12, 0, tzinfo=timezone.utc)
+            ended_at = started_at + timedelta(minutes=25)
+            session = WorkSession.start(
+                task_id=task.id,
+                started_at=started_at,
+                reference_time=started_at,
+            )
+            persisted_session = first_repository.start_work_session(
+                session,
+                task.start(),
+            )
+            first_repository.stop_work_session(
+                persisted_session.stop(ended_at, reference_time=ended_at)
+            )
+
+            second_repository = SQLiteTaskRepository(
+                SQLiteDatabase(database_path)
+            )
+            restored_task = second_repository.get(task.id)
+
+            self.assertIsNotNone(restored_task)
+            self.assertEqual(restored_task.actual_time_seconds, 25 * 60)
+            self.assertEqual(restored_task.work_sessions[0].task_id, task.id)
 
 
 if __name__ == "__main__":

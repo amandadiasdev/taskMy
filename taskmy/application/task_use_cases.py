@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
 
 from taskmy.application.ports import TaskRepository
 from taskmy.domain.task import (
@@ -10,10 +10,75 @@ from taskmy.domain.task import (
     TaskCompletionBlocked,
     TaskStatus,
 )
+from taskmy.domain.work_session import (
+    ActiveWorkSessionExists,
+    WorkSession,
+    WorkSessionNotFound,
+)
 
 
 class TaskNotFound(Exception):
     """Raised when a requested task does not exist."""
+
+
+class TaskCompletionBlockedByActiveWorkSession(Exception):
+    """Raised when an active session prevents task completion."""
+
+
+class StartWorkSession:
+    def __init__(
+        self,
+        task_repository: TaskRepository,
+    ) -> None:
+        self._task_repository = task_repository
+
+    def execute(self, task_id: int) -> TaskView:
+        task = self._task_repository.get(task_id)
+        if task is None:
+            raise TaskNotFound(f"Task {task_id} was not found.")
+
+        if self._task_repository.get_active_work_session() is not None:
+            raise ActiveWorkSessionExists()
+
+        started_at = datetime.now(timezone.utc)
+        started_task = task.start()
+        session = WorkSession.start(
+            task_id=task.id,
+            started_at=started_at,
+            historical_category=task.category,
+            reference_time=started_at,
+        )
+        self._task_repository.start_work_session(session, started_task)
+        updated_task = self._task_repository.get(task_id)
+        if updated_task is None:
+            raise TaskNotFound(f"Task {task_id} was not found.")
+        return TaskView.from_task(updated_task)
+
+
+class StopWorkSession:
+    def __init__(
+        self,
+        task_repository: TaskRepository,
+    ) -> None:
+        self._task_repository = task_repository
+
+    def execute(self, task_id: int) -> TaskView:
+        session = self._task_repository.get_active_work_session_for_task(
+            task_id
+        )
+        if session is None:
+            raise WorkSessionNotFound()
+
+        ended_at = datetime.now(timezone.utc)
+        stopped_session = session.stop(
+            ended_at,
+            reference_time=ended_at,
+        )
+        self._task_repository.stop_work_session(stopped_session)
+        task = self._task_repository.get(task_id)
+        if task is None:
+            raise TaskNotFound(f"Task {task_id} was not found.")
+        return TaskView.from_task(task)
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,6 +116,8 @@ class TaskView:
     completed_subtasks: int
     open_subtasks: int
     subtasks: tuple[SubtaskView, ...]
+    actual_time_seconds: int
+    active_work_session_id: int | None
     planning_missed: bool
     overdue: bool
 
@@ -82,6 +149,12 @@ class TaskView:
                 SubtaskView.from_subtask(subtask)
                 for subtask in task.subtasks
             ),
+            actual_time_seconds=task.actual_time_seconds,
+            active_work_session_id=(
+                task.active_work_session.id
+                if task.active_work_session
+                else None
+            ),
             planning_missed=task.is_planning_missed(current_date),
             overdue=task.is_overdue(current_date),
         )
@@ -99,6 +172,8 @@ class TaskView:
             "completedSubtasks": self.completed_subtasks,
             "openSubtasks": self.open_subtasks,
             "subtasks": [subtask.to_dict() for subtask in self.subtasks],
+            "actualTimeSeconds": self.actual_time_seconds,
+            "activeWorkSessionId": self.active_work_session_id,
             "planningMissed": self.planning_missed,
             "overdue": self.overdue,
         }
@@ -169,13 +244,25 @@ class ToggleSubtask:
 
 
 class ToggleTaskCompletion:
-    def __init__(self, repository: TaskRepository) -> None:
+    def __init__(
+        self,
+        repository: TaskRepository,
+    ) -> None:
         self._repository = repository
 
     def execute(self, task_id: int) -> TaskView:
         task = self._repository.get(task_id)
         if task is None:
             raise TaskNotFound(f"Task {task_id} was not found.")
+
+        if (
+            task.status is not TaskStatus.COMPLETED
+            and self._repository.get_active_work_session_for_task(
+                task_id
+            )
+            is not None
+        ):
+            raise TaskCompletionBlockedByActiveWorkSession()
 
         updated_task = (
             task.reopen()
@@ -188,13 +275,18 @@ class ToggleTaskCompletion:
 
 __all__ = [
     "AddSubtask",
+    "ActiveWorkSessionExists",
     "CreateTask",
     "ListWeekTasks",
     "PlanTask",
     "SetDueDate",
     "SubtaskView",
     "TaskCompletionBlocked",
+    "TaskCompletionBlockedByActiveWorkSession",
     "TaskNotFound",
+    "StartWorkSession",
+    "StopWorkSession",
+    "WorkSessionNotFound",
     "TaskView",
     "ToggleSubtask",
     "ToggleTaskCompletion",

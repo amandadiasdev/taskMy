@@ -9,6 +9,9 @@ from taskmy.application.task_use_cases import (
     ListWeekTasks,
     PlanTask,
     SetDueDate,
+    StartWorkSession,
+    StopWorkSession,
+    TaskCompletionBlockedByActiveWorkSession,
     TaskNotFound,
     ToggleSubtask,
     ToggleTaskCompletion,
@@ -18,6 +21,11 @@ from taskmy.domain.task import (
     EmptyTaskTitle,
     SubtaskNotFound,
     TaskCompletionBlocked,
+    TaskStartBlocked,
+)
+from taskmy.domain.work_session import (
+    ActiveWorkSessionExists,
+    WorkSessionNotFound,
 )
 
 try:
@@ -57,6 +65,8 @@ class TaskBridge(QObject):
         list_week_tasks: ListWeekTasks,
         plan_task: PlanTask,
         set_due_date: SetDueDate,
+        start_work_session: StartWorkSession,
+        stop_work_session: StopWorkSession,
         add_subtask: AddSubtask,
         toggle_subtask: ToggleSubtask,
         toggle_task_completion: ToggleTaskCompletion,
@@ -66,6 +76,8 @@ class TaskBridge(QObject):
         self._list_week_tasks = list_week_tasks
         self._plan_task = plan_task
         self._set_due_date = set_due_date
+        self._start_work_session = start_work_session
+        self._stop_work_session = stop_work_session
         self._add_subtask = add_subtask
         self._toggle_subtask = toggle_subtask
         self._toggle_task_completion = toggle_task_completion
@@ -129,6 +141,43 @@ class TaskBridge(QObject):
                 "A tarefa não foi encontrada.",
             )
 
+    @Slot(int, result=str)
+    def start_work_session(self, task_id: int) -> str:
+        try:
+            task = self._start_work_session.execute(task_id)
+            return _success(task=task.to_dict())
+        except TaskNotFound:
+            return _failure(
+                "task_not_found",
+                "A tarefa não foi encontrada.",
+            )
+        except TaskStartBlocked:
+            return _failure(
+                "task_start_blocked",
+                "Uma tarefa concluída não pode iniciar uma sessão de trabalho.",
+            )
+        except ActiveWorkSessionExists:
+            return _failure(
+                "active_work_session",
+                "Pare a sessão de trabalho atual antes de iniciar outra.",
+            )
+
+    @Slot(int, result=str)
+    def stop_work_session(self, task_id: int) -> str:
+        try:
+            task = self._stop_work_session.execute(task_id)
+            return _success(task=task.to_dict())
+        except TaskNotFound:
+            return _failure(
+                "task_not_found",
+                "A tarefa não foi encontrada.",
+            )
+        except WorkSessionNotFound:
+            return _failure(
+                "no_active_work_session",
+                "Esta tarefa não possui uma sessão de trabalho ativa.",
+            )
+
     @Slot(int, str, result=str)
     def add_subtask(self, task_id: int, title: str) -> str:
         try:
@@ -170,6 +219,11 @@ class TaskBridge(QObject):
             return _failure(
                 "task_completion_blocked",
                 "Conclua as subtarefas abertas antes de concluir esta tarefa.",
+            )
+        except TaskCompletionBlockedByActiveWorkSession:
+            return _failure(
+                "active_work_session",
+                "Pare a sessão de trabalho antes de concluir esta tarefa.",
             )
         except TaskNotFound:
             return _failure(

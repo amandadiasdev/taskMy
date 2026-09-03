@@ -10,6 +10,8 @@ from taskmy.application.task_use_cases import (
     ListWeekTasks,
     PlanTask,
     SetDueDate,
+    StartWorkSession,
+    StopWorkSession,
     ToggleSubtask,
     ToggleTaskCompletion,
 )
@@ -24,6 +26,8 @@ def build_bridge(repository: SQLiteTaskRepository) -> TaskBridge:
         list_week_tasks=ListWeekTasks(repository),
         plan_task=PlanTask(repository),
         set_due_date=SetDueDate(repository),
+        start_work_session=StartWorkSession(repository),
+        stop_work_session=StopWorkSession(repository),
         add_subtask=AddSubtask(repository),
         toggle_subtask=ToggleSubtask(repository),
         toggle_task_completion=ToggleTaskCompletion(repository),
@@ -33,8 +37,8 @@ def build_bridge(repository: SQLiteTaskRepository) -> TaskBridge:
 class TaskBridgeIntegrationTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary_directory = tempfile.TemporaryDirectory()
-        database_path = Path(self.temporary_directory.name) / "taskmy.sqlite3"
-        self.repository = SQLiteTaskRepository(SQLiteDatabase(database_path))
+        self.database_path = Path(self.temporary_directory.name) / "taskmy.sqlite3"
+        self.repository = SQLiteTaskRepository(SQLiteDatabase(self.database_path))
         self.bridge = build_bridge(self.repository)
 
     def tearDown(self) -> None:
@@ -71,6 +75,7 @@ class TaskBridgeIntegrationTests(unittest.TestCase):
         self.assertTrue(response["ok"])
         self.assertEqual(response["task"]["plannedDate"], "2026-09-08")
         self.assertEqual(response["task"]["status"], "not_started")
+        self.assertIsNone(response["task"]["activeWorkSessionId"])
 
     def test_bridge_lists_a_task_planned_in_the_requested_week(self) -> None:
         task = self.repository.create("Tuesday task")
@@ -110,6 +115,59 @@ class TaskBridgeIntegrationTests(unittest.TestCase):
         self.assertEqual(response["task"]["dueDate"], "2026-09-30")
         self.assertEqual(response["task"]["plannedDate"], "2026-09-08")
         self.assertEqual(response["task"]["status"], "not_started")
+
+    def test_bridge_starts_work_session_and_marks_task_in_progress(self) -> None:
+        task = self.repository.create("Work on task")
+
+        response = json.loads(self.bridge.start_work_session(task.id))
+
+        self.assertTrue(response["ok"])
+        self.assertEqual(response["task"]["status"], "in_progress")
+        self.assertIsNotNone(response["task"]["activeWorkSessionId"])
+
+    def test_bridge_stops_work_session_and_persists_it(self) -> None:
+        task = self.repository.create("Persist work session")
+        started = json.loads(self.bridge.start_work_session(task.id))
+
+        response = json.loads(self.bridge.stop_work_session(task.id))
+        restored_repository = SQLiteTaskRepository(
+            SQLiteDatabase(self.database_path)
+        )
+        restored_task = restored_repository.get(task.id)
+
+        self.assertTrue(started["ok"])
+        self.assertTrue(response["ok"])
+        self.assertIsNone(response["task"]["activeWorkSessionId"])
+        self.assertIsNotNone(restored_task)
+        self.assertEqual(restored_task.status.value, "in_progress")
+        self.assertEqual(len(restored_task.work_sessions), 1)
+        self.assertIsNotNone(restored_task.work_sessions[0].ended_at)
+
+    def test_bridge_allows_only_one_active_work_session(self) -> None:
+        first_task = self.repository.create("First task")
+        second_task = self.repository.create("Second task")
+        started = json.loads(
+            self.bridge.start_work_session(first_task.id)
+        )
+
+        response = json.loads(
+            self.bridge.start_work_session(second_task.id)
+        )
+
+        self.assertTrue(started["ok"])
+        self.assertFalse(response["ok"])
+        self.assertEqual(response["error"]["code"], "active_work_session")
+
+    def test_bridge_blocks_completion_while_session_is_active(self) -> None:
+        task = self.repository.create("Finish after work")
+        started = json.loads(self.bridge.start_work_session(task.id))
+
+        response = json.loads(self.bridge.toggle_task_completion(task.id))
+
+        self.assertTrue(started["ok"])
+        self.assertFalse(response["ok"])
+        self.assertEqual(response["error"]["code"], "active_work_session")
+        self.assertIn("Pare a sessão", response["error"]["message"])
 
 
 if __name__ == "__main__":

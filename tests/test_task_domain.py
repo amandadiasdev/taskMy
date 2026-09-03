@@ -1,12 +1,18 @@
 import unittest
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 from taskmy.domain.task import (
     Subtask,
     SubtaskNotFound,
     Task,
     TaskCompletionBlocked,
+    TaskStartBlocked,
     TaskStatus,
+)
+from taskmy.domain.work_session import (
+    FutureWorkSession,
+    InvalidWorkSession,
+    WorkSession,
 )
 
 
@@ -89,6 +95,53 @@ class TaskCompletionTests(unittest.TestCase):
 
         self.assertFalse(task.is_overdue(date(2026, 9, 3)))
 
+
+class WorkSessionTests(unittest.TestCase):
+    def test_work_session_calculates_completed_duration(self) -> None:
+        started_at = datetime(2026, 9, 3, 12, 0, tzinfo=timezone.utc)
+        ended_at = started_at + timedelta(minutes=25)
+
+        session = WorkSession.start(
+            task_id=1,
+            started_at=started_at,
+            reference_time=started_at,
+        ).stop(ended_at, reference_time=ended_at)
+
+        self.assertEqual(session.duration_seconds, 25 * 60)
+
+    def test_starting_a_task_marks_it_in_progress(self) -> None:
+        task = Task(id=1, title="Work on task")
+
+        started_task = task.start()
+
+        self.assertEqual(started_task.status, TaskStatus.IN_PROGRESS)
+
+    def test_completed_task_cannot_start_a_work_session(self) -> None:
+        task = Task(id=1, title="Completed task").complete()
+
+        with self.assertRaises(TaskStartBlocked):
+            task.start()
+
+    def test_work_session_rejects_a_future_start(self) -> None:
+        reference_time = datetime(2026, 9, 3, 12, 0, tzinfo=timezone.utc)
+
+        with self.assertRaises(FutureWorkSession):
+            WorkSession.start(
+                task_id=1,
+                started_at=reference_time + timedelta(seconds=1),
+                reference_time=reference_time,
+            )
+
+    def test_work_session_rejects_a_non_positive_interval(self) -> None:
+        started_at = datetime(2026, 9, 3, 12, 0, tzinfo=timezone.utc)
+        session = WorkSession.start(
+            task_id=1,
+            started_at=started_at,
+            reference_time=started_at,
+        )
+
+        with self.assertRaises(InvalidWorkSession):
+            session.stop(started_at, reference_time=started_at)
 
 if __name__ == "__main__":
     unittest.main()

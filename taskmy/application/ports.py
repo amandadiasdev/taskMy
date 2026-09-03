@@ -4,6 +4,7 @@ from datetime import date
 from typing import Protocol
 
 from taskmy.domain.task import Task
+from taskmy.domain.work_session import WorkSession
 
 
 class TaskRepository(Protocol):
@@ -31,4 +32,26 @@ class TaskRepository(Protocol):
         ...
 
     def set_due_date(self, task_id: int, due_date: date | None) -> Task | None:
+        ...
+
+    def get_active_work_session(self) -> WorkSession | None:
+        ...
+
+    def get_active_work_session_for_task(
+        self,
+        task_id: int,
+    ) -> WorkSession | None:
+        ...
+
+    def start_work_session(
+        self,
+        session: WorkSession,
+        task: Task,
+    ) -> WorkSession:
+        ...
+
+    def stop_work_session(
+        self,
+        session: WorkSession,
+    ) -> WorkSession:
         ...

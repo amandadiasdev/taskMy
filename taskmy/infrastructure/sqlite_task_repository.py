@@ -4,6 +4,11 @@ import sqlite3
 from datetime import date, datetime, timezone
 
 from taskmy.domain.task import Subtask, Task, TaskStatus
+from taskmy.domain.work_session import (
+    ActiveWorkSessionExists,
+    WorkSession,
+    WorkSessionNotFound,
+)
 from taskmy.infrastructure.sqlite_database import SQLiteDatabase
 
 
@@ -152,6 +157,104 @@ class SQLiteTaskRepository:
             )
             return updated_task
 
+    def get_active_work_session(self) -> WorkSession | None:
+        with self._database.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT *
+                FROM work_sessions
+                WHERE ended_at IS NULL
+                ORDER BY id
+                LIMIT 1
+                """
+            ).fetchone()
+            return self._row_to_work_session(row) if row else None
+
+    def get_active_work_session_for_task(
+        self,
+        task_id: int,
+    ) -> WorkSession | None:
+        with self._database.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT *
+                FROM work_sessions
+                WHERE task_id = ? AND ended_at IS NULL
+                ORDER BY id
+                LIMIT 1
+                """,
+                (task_id,),
+            ).fetchone()
+            return self._row_to_work_session(row) if row else None
+
+    def start_work_session(
+        self,
+        session: WorkSession,
+        task: Task,
+    ) -> WorkSession:
+        with self._database.connect() as connection:
+            active_row = connection.execute(
+                "SELECT id FROM work_sessions WHERE ended_at IS NULL LIMIT 1"
+            ).fetchone()
+            if active_row is not None:
+                raise ActiveWorkSessionExists()
+
+            cursor = connection.execute(
+                """
+                UPDATE tasks
+                SET status = ?, completed_at = ?
+                WHERE id = ?
+                """,
+                (task.status.value, None, task.id),
+            )
+            if cursor.rowcount != 1:
+                raise LookupError(f"Task {task.id} was not found.")
+
+            try:
+                cursor = connection.execute(
+                    """
+                    INSERT INTO work_sessions (
+                        task_id,
+                        started_at,
+                        historical_category
+                    )
+                    VALUES (?, ?, ?)
+                    """,
+                    (
+                        session.task_id,
+                        session.started_at.isoformat(),
+                        session.historical_category,
+                    ),
+                )
+            except sqlite3.IntegrityError as error:
+                if "one_active_work_session" not in str(error):
+                    raise
+                raise ActiveWorkSessionExists() from error
+
+            return WorkSession(
+                id=int(cursor.lastrowid),
+                task_id=session.task_id,
+                started_at=session.started_at,
+                historical_category=session.historical_category,
+            )
+
+    def stop_work_session(self, session: WorkSession) -> WorkSession:
+        if session.ended_at is None:
+            raise WorkSessionNotFound()
+
+        with self._database.connect() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE work_sessions
+                SET ended_at = ?
+                WHERE id = ? AND ended_at IS NULL
+                """,
+                (session.ended_at.isoformat(), session.id),
+            )
+            if cursor.rowcount != 1:
+                raise WorkSessionNotFound()
+        return session
+
     @staticmethod
     def _row_to_task(
         connection: sqlite3.Connection,
@@ -173,6 +276,19 @@ class SQLiteTaskRepository:
                 completed=bool(subtask_row["completed"]),
             )
             for subtask_row in subtask_rows
+        )
+        session_rows = connection.execute(
+            """
+            SELECT id, task_id, started_at, ended_at, historical_category
+            FROM work_sessions
+            WHERE task_id = ?
+            ORDER BY started_at, id
+            """,
+            (row["id"],),
+        ).fetchall()
+        work_sessions = tuple(
+            SQLiteTaskRepository._row_to_work_session(session_row)
+            for session_row in session_rows
         )
         return Task(
             id=row["id"],
@@ -197,5 +313,22 @@ class SQLiteTaskRepository:
                 else None
             ),
             subtasks=subtasks,
+            work_sessions=work_sessions,
             sort_order=row["sort_order"],
+        )
+
+    @staticmethod
+    def _row_to_work_session(
+        row: sqlite3.Row,
+    ) -> WorkSession:
+        return WorkSession(
+            id=row["id"],
+            task_id=row["task_id"],
+            started_at=_parse_datetime(row["started_at"]),
+            ended_at=(
+                _parse_datetime(row["ended_at"])
+                if row["ended_at"]
+                else None
+            ),
+            historical_category=row["historical_category"],
         )
