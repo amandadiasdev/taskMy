@@ -3,8 +3,33 @@ from __future__ import annotations
 from datetime import date
 from typing import Protocol
 
+from taskmy.domain.category import Category
 from taskmy.domain.task import Task
 from taskmy.domain.work_session import WorkSession
+
+
+class CategoryRepository(Protocol):
+    """Small seam used by category use cases to access persisted categories."""
+
+    def create_category(self, name: str, color: str) -> Category:
+        ...
+
+    def get_category(self, category_id: int) -> Category | None:
+        ...
+
+    def list_categories(self, include_archived: bool = False) -> list[Category]:
+        ...
+
+    def update_category(
+        self,
+        category_id: int,
+        name: str,
+        color: str,
+    ) -> Category | None:
+        ...
+
+    def archive_category(self, category_id: int) -> Category | None:
+        ...
 
 
 class TaskRepository(Protocol):
@@ -32,6 +57,13 @@ class TaskRepository(Protocol):
         ...
 
     def set_due_date(self, task_id: int, due_date: date | None) -> Task | None:
+        ...
+
+    def assign_category(
+        self,
+        task_id: int,
+        category_id: int | None,
+    ) -> Task | None:
         ...
 
     def get_active_work_session(self) -> WorkSession | None:

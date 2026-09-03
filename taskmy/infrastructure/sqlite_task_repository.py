@@ -3,6 +3,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime, timezone
 
+from taskmy.domain.category import Category, DuplicateCategoryName
 from taskmy.domain.task import Subtask, Task, TaskStatus
 from taskmy.domain.work_session import (
     ActiveWorkSessionExists,
@@ -40,6 +41,123 @@ class SQLiteTaskRepository:
             status=task.status,
             created_at=created_at,
         )
+
+    def create_category(self, name: str, color: str) -> Category:
+        category = Category.create(name, color)
+        created_at = category.created_at or datetime.now(timezone.utc)
+        updated_at = category.updated_at or created_at
+        try:
+            with self._database.connect() as connection:
+                cursor = connection.execute(
+                    """
+                    INSERT INTO categories (
+                        name, color, created_at, updated_at
+                    )
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    (
+                        category.name,
+                        category.color,
+                        created_at.isoformat(),
+                        updated_at.isoformat(),
+                    ),
+                )
+        except sqlite3.IntegrityError as error:
+            if "categories.name" not in str(error):
+                raise
+            raise DuplicateCategoryName() from error
+        return Category(
+            id=int(cursor.lastrowid),
+            name=category.name,
+            color=category.color,
+            created_at=created_at,
+            updated_at=updated_at,
+        )
+
+    def get_category(self, category_id: int) -> Category | None:
+        with self._database.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM categories WHERE id = ?",
+                (category_id,),
+            ).fetchone()
+            return self._row_to_category(row) if row else None
+
+    def list_categories(
+        self,
+        include_archived: bool = False,
+    ) -> list[Category]:
+        with self._database.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT *
+                FROM categories
+                WHERE ? = 1 OR archived = 0
+                ORDER BY name COLLATE NOCASE, id
+                """,
+                (int(include_archived),),
+            ).fetchall()
+            return [self._row_to_category(row) for row in rows]
+
+    def update_category(
+        self,
+        category_id: int,
+        name: str,
+        color: str,
+    ) -> Category | None:
+        category = self.get_category(category_id)
+        if category is None:
+            return None
+
+        updated_category = category.rename(name).recolor(color)
+        try:
+            with self._database.connect() as connection:
+                connection.execute(
+                    """
+                    UPDATE categories
+                    SET name = ?, color = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        updated_category.name,
+                        updated_category.color,
+                        updated_category.updated_at.isoformat(),
+                        category_id,
+                    ),
+                )
+                connection.execute(
+                    """
+                    UPDATE tasks
+                    SET category = ?, category_color = ?
+                    WHERE category_id = ?
+                    """,
+                    (
+                        updated_category.name,
+                        updated_category.color,
+                        category_id,
+                    ),
+                )
+        except sqlite3.IntegrityError as error:
+            if "categories.name" not in str(error):
+                raise
+            raise DuplicateCategoryName() from error
+        return updated_category
+
+    def archive_category(self, category_id: int) -> Category | None:
+        category = self.get_category(category_id)
+        if category is None:
+            return None
+
+        archived_category = category.archive()
+        with self._database.connect() as connection:
+            connection.execute(
+                """
+                UPDATE categories
+                SET archived = 1, updated_at = ?
+                WHERE id = ?
+                """,
+                (archived_category.updated_at.isoformat(), category_id),
+            )
+        return archived_category
 
     def get(self, task_id: int) -> Task | None:
         with self._database.connect() as connection:
@@ -111,6 +229,49 @@ class SQLiteTaskRepository:
                 (task_id,),
             ).fetchone()
             return self._row_to_task(connection, row) if row else None
+
+    def assign_category(
+        self,
+        task_id: int,
+        category_id: int | None,
+    ) -> Task | None:
+        with self._database.connect() as connection:
+            task_row = connection.execute(
+                "SELECT * FROM tasks WHERE id = ?",
+                (task_id,),
+            ).fetchone()
+            if task_row is None:
+                return None
+
+            if category_id is None:
+                category_values = (None, None, None)
+            else:
+                category_row = connection.execute(
+                    "SELECT name, color FROM categories WHERE id = ?",
+                    (category_id,),
+                ).fetchone()
+                if category_row is None:
+                    raise LookupError(
+                        f"Category {category_id} was not found."
+                    )
+                category_values = (
+                    category_id,
+                    category_row["name"],
+                    category_row["color"],
+                )
+            connection.execute(
+                """
+                UPDATE tasks
+                SET category_id = ?, category = ?, category_color = ?
+                WHERE id = ?
+                """,
+                (*category_values, task_id),
+            )
+            updated_row = connection.execute(
+                "SELECT * FROM tasks WHERE id = ?",
+                (task_id,),
+            ).fetchone()
+            return self._row_to_task(connection, updated_row)
 
     def add_subtask(self, task_id: int, title: str) -> Task | None:
         subtask = Subtask.create(title)
@@ -304,6 +465,7 @@ class SQLiteTaskRepository:
                 if row["due_date"]
                 else None
             ),
+            category_id=row["category_id"],
             category=row["category"],
             category_color=row["category_color"],
             created_at=_parse_datetime(row["created_at"]),
@@ -315,6 +477,17 @@ class SQLiteTaskRepository:
             subtasks=subtasks,
             work_sessions=work_sessions,
             sort_order=row["sort_order"],
+        )
+
+    @staticmethod
+    def _row_to_category(row: sqlite3.Row) -> Category:
+        return Category(
+            id=row["id"],
+            name=row["name"],
+            color=row["color"],
+            archived=bool(row["archived"]),
+            created_at=_parse_datetime(row["created_at"]),
+            updated_at=_parse_datetime(row["updated_at"]),
         )
 
     @staticmethod

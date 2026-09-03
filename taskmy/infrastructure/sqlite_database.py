@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 
 
-LATEST_SCHEMA_VERSION = 3
+LATEST_SCHEMA_VERSION = 4
 
 
 def default_database_path() -> Path:
@@ -58,6 +58,10 @@ class SQLiteDatabase:
 
             if current_version < 3:
                 self._apply_schema_v3(connection)
+                current_version = 3
+
+            if current_version < 4:
+                self._apply_schema_v4(connection)
 
     @staticmethod
     def _apply_schema_v1(connection: sqlite3.Connection) -> None:
@@ -134,5 +138,79 @@ class SQLiteDatabase:
             """
             INSERT INTO schema_migrations (version, applied_at)
             VALUES (3, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            """
+        )
+
+    @staticmethod
+    def _apply_schema_v4(connection: sqlite3.Connection) -> None:
+        connection.execute(
+            """
+            CREATE TABLE categories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL COLLATE NOCASE
+                    CHECK (length(trim(name)) > 0)
+                    UNIQUE,
+                color TEXT NOT NULL,
+                archived INTEGER NOT NULL DEFAULT 0
+                    CHECK (archived IN (0, 1)),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
+            ALTER TABLE tasks
+            ADD COLUMN category_id INTEGER
+                REFERENCES categories(id) ON DELETE RESTRICT
+            """
+        )
+        connection.execute(
+            "CREATE INDEX tasks_category_id ON tasks(category_id)"
+        )
+        connection.execute(
+            """
+            INSERT INTO categories (name, color, created_at, updated_at)
+            SELECT DISTINCT
+                category,
+                CASE
+                    WHEN upper(category_color) GLOB
+                        '#[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]'
+                    THEN upper(category_color)
+                    ELSE '#7A8B99'
+                END,
+                strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+                strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+            FROM tasks
+            WHERE category IS NOT NULL AND length(trim(category)) > 0
+            ON CONFLICT(name) DO NOTHING
+            """
+        )
+        connection.execute(
+            """
+            UPDATE tasks
+            SET
+                category_id = (
+                    SELECT categories.id
+                    FROM categories
+                    WHERE categories.name = tasks.category
+                ),
+                category = (
+                    SELECT categories.name
+                    FROM categories
+                    WHERE categories.name = tasks.category
+                ),
+                category_color = (
+                    SELECT categories.color
+                    FROM categories
+                    WHERE categories.name = tasks.category
+                )
+            WHERE category IS NOT NULL
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO schema_migrations (version, applied_at)
+            VALUES (4, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
             """
         )

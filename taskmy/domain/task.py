@@ -75,6 +75,7 @@ class Task:
     status: TaskStatus = TaskStatus.NOT_STARTED
     planned_date: date | None = None
     due_date: date | None = None
+    category_id: int | None = None
     category: str | None = None
     category_color: str | None = None
     created_at: datetime | None = None

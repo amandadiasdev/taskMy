@@ -93,7 +93,46 @@ class SQLitePersistenceTests(unittest.TestCase):
 
             self.assertIn("due_date", columns)
             self.assertIn("work_sessions", tables)
-            self.assertEqual(version, 3)
+            self.assertEqual(version, 4)
+
+    def test_category_migration_handles_a_legacy_non_hex_color(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            database = SQLiteDatabase(Path(directory) / "taskmy.sqlite3")
+
+            database.path.parent.mkdir(parents=True, exist_ok=True)
+            with database.connect() as connection:
+                connection.execute(
+                    """
+                    CREATE TABLE schema_migrations (
+                        version INTEGER PRIMARY KEY,
+                        applied_at TEXT NOT NULL
+                    )
+                    """
+                )
+                SQLiteDatabase._apply_schema_v1(connection)
+                connection.execute(
+                    """
+                    INSERT INTO tasks (
+                        title, status, category, category_color, created_at
+                    )
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        "Legacy task",
+                        "not_started",
+                        "Legacy",
+                        "blue",
+                        "2026-09-03T12:00:00+00:00",
+                    ),
+                )
+
+            database.initialize()
+            repository = SQLiteTaskRepository(database)
+            task = repository.get(1)
+
+            self.assertIsNotNone(task)
+            self.assertEqual(task.category, "Legacy")
+            self.assertEqual(task.category_color, "#7A8B99")
 
     def test_work_session_duration_survives_a_new_repository_instance(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
