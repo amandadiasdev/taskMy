@@ -19,12 +19,19 @@ from taskmy.domain.backup import (
     BackupManifest,
     BackupSettings,
 )
-from taskmy.infrastructure.sqlite_database import SQLiteDatabase
+from taskmy.infrastructure.sqlite_database import (
+    SQLiteDatabase,
+    default_database_path,
+)
 
 
 BACKUP_FORMAT_VERSION = 1
 DATABASE_ARCHIVE_NAME = "database.sqlite3"
 MANIFEST_ARCHIVE_NAME = "manifest.json"
+
+
+def default_backup_directory() -> Path:
+    return default_database_path().parent / "backups"
 
 
 class InvalidBackupPackage(BackupStoreError, ValueError):
@@ -286,4 +293,5 @@ __all__ = [
     "InvalidBackupPackage",
     "SQLiteBackupSettingsRepository",
     "TaskMyBackupStore",
+    "default_backup_directory",
 ]

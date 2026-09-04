@@ -9,6 +9,13 @@ from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMainWindow
 
+from taskmy import __version__
+from taskmy.application.backup_use_cases import (
+    CreateManualBackup,
+    GetBackupSettings,
+    RunAutomaticBackup,
+    UpdateBackupSettings,
+)
 from taskmy.application.dashboard_use_cases import GetDashboard
 from taskmy.application.note_use_cases import (
     ArchiveNote,
@@ -54,12 +61,19 @@ from taskmy.infrastructure.sqlite_database import (
     SQLiteDatabase,
     default_database_path,
 )
+from taskmy.infrastructure.sqlite_backup import (
+    SQLiteBackupSettingsRepository,
+    TaskMyBackupStore,
+    default_backup_directory,
+)
 from taskmy.infrastructure.markdown_note_file_gateway import (
     MarkdownNoteFileGateway,
 )
 from taskmy.infrastructure.sqlite_note_repository import SQLiteNoteRepository
 from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
 from taskmy.presentation.bridge import TaskBridge
+from taskmy.presentation.backup_bridge import BackupBridge
+from taskmy.presentation.backup_scheduler import AutomaticBackupScheduler
 from taskmy.presentation.dashboard_bridge import DashboardBridge
 from taskmy.presentation.note_bridge import NoteBridge
 from taskmy.presentation.search_bridge import SearchBridge
@@ -77,12 +91,21 @@ def frontend_index_path() -> Path:
 def main(argv: list[str] | None = None) -> int:
     application = QApplication(argv or sys.argv)
     application.setApplicationName("taskMy")
-    application.setApplicationVersion("0.1.0")
+    application.setApplicationVersion(__version__)
 
     database = SQLiteDatabase(default_database_path())
     repository = SQLiteTaskRepository(database)
     note_repository = SQLiteNoteRepository(database)
     note_file_gateway = MarkdownNoteFileGateway()
+    backup_settings_repository = SQLiteBackupSettingsRepository(
+        database,
+        default_directory=default_backup_directory(),
+    )
+    backup_store = TaskMyBackupStore(database)
+    run_automatic_backup = RunAutomaticBackup(
+        backup_settings_repository,
+        backup_store,
+    )
     window = QMainWindow()
     window.setWindowTitle("taskMy")
     window.setMinimumSize(960, 640)
@@ -132,6 +155,14 @@ def main(argv: list[str] | None = None) -> int:
         restore_task_from_trash=RestoreTaskFromTrash(repository),
         restore_note_from_trash=RestoreNoteFromTrash(note_repository),
     )
+    backup_bridge = BackupBridge(
+        get_settings=GetBackupSettings(backup_settings_repository),
+        update_settings=UpdateBackupSettings(backup_settings_repository),
+        create_manual_backup=CreateManualBackup(
+            backup_settings_repository,
+            backup_store,
+        ),
+    )
 
     page = QWebEngineView()
     channel = QWebChannel(page.page())
@@ -140,6 +171,7 @@ def main(argv: list[str] | None = None) -> int:
     channel.registerObject("taskMySearchBridge", search_bridge)
     channel.registerObject("taskMyDashboardBridge", dashboard_bridge)
     channel.registerObject("taskMyTrashBridge", trash_bridge)
+    channel.registerObject("taskMyBackupBridge", backup_bridge)
     page.page().setWebChannel(channel)
 
     index_path = frontend_index_path()
@@ -149,11 +181,26 @@ def main(argv: list[str] | None = None) -> int:
         )
     page.load(QUrl.fromLocalFile(str(index_path)))
 
-    logo_path = project_root() / "BrandKit" / "taskmy.png"
+    logo_path = (
+        project_root()
+        / "packaging"
+        / "linux"
+        / "icons"
+        / "hicolor"
+        / "512x512"
+        / "apps"
+        / "taskmy.png"
+    )
     if logo_path.exists():
         window.setWindowIcon(QIcon(str(logo_path)))
     window.setCentralWidget(page)
     window.show()
+
+    backup_scheduler = AutomaticBackupScheduler(
+        run_automatic_backup,
+        application,
+    )
+    backup_scheduler.start()
 
     return application.exec()
 
