@@ -57,3 +57,4 @@ directory, normally `~/.local/share/taskMy/taskmy.sqlite3`.
 - [Documentation](Documentation.md)
 - [Design system](design-system.md)
 - [Architecture Decision Records](docs/adr/)
+- [Markdown note format](docs/markdown-note-format.md)
