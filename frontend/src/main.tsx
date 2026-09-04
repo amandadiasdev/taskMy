@@ -930,23 +930,33 @@ function App() {
         </div>
 
         {selectedTask && (
-          <TaskDetails
-            task={selectedTask}
-            columns={columns}
-            subtaskTitle={subtaskTitle}
-            onSubtaskTitleChange={setSubtaskTitle}
-            onPlan={handlePlanTask}
-            onDueDate={handleSetDueDate}
-            onAddSubtask={handleAddSubtask}
-            onToggleSubtask={handleToggleSubtask}
-            onUpdateDetails={handleUpdateTaskDetails}
-            categories={categories}
-            onCategory={handleAssignTaskCategory}
-            activeTaskId={activeTaskId}
-            onStartWorkSession={handleStartWorkSession}
-            onStopWorkSession={handleStopWorkSession}
-            onMoveToTrash={handleMoveTaskToTrash}
-          />
+          <div
+            className="task-detail-backdrop"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) {
+                setSelectedTaskId(null);
+              }
+            }}
+          >
+            <TaskDetails
+              task={selectedTask}
+              columns={columns}
+              subtaskTitle={subtaskTitle}
+              onSubtaskTitleChange={setSubtaskTitle}
+              onPlan={handlePlanTask}
+              onDueDate={handleSetDueDate}
+              onAddSubtask={handleAddSubtask}
+              onToggleSubtask={handleToggleSubtask}
+              onUpdateDetails={handleUpdateTaskDetails}
+              categories={categories}
+              onCategory={handleAssignTaskCategory}
+              activeTaskId={activeTaskId}
+              onStartWorkSession={handleStartWorkSession}
+              onStopWorkSession={handleStopWorkSession}
+              onMoveToTrash={handleMoveTaskToTrash}
+              onClose={() => setSelectedTaskId(null)}
+            />
+          </div>
         )}
       </section>
       ) : activeView === 'notes' ? (
@@ -1044,7 +1054,7 @@ function TaskCard({
       role="button"
       tabIndex={0}
       draggable
-      aria-label={`Selecionar tarefa ${task.title}`}
+      aria-label={`Abrir detalhes da tarefa ${task.title}`}
       aria-pressed={selected}
     >
       <div className="task-card-top">
@@ -1128,6 +1138,7 @@ function TaskDetails({
   onStartWorkSession,
   onStopWorkSession,
   onMoveToTrash,
+  onClose,
 }: {
   task: Task;
   columns: WeekColumn[];
@@ -1150,6 +1161,7 @@ function TaskDetails({
   onStartWorkSession: (taskId: number) => void;
   onStopWorkSession: (taskId: number) => void;
   onMoveToTrash: (taskId: number) => void;
+  onClose: () => void;
 }) {
   const sessionIsActive = task.activeWorkSessionId !== null;
   const anotherSessionIsActive =
@@ -1180,6 +1192,17 @@ function TaskDetails({
     task.plannedTimeMinutes,
   ]);
 
+  useEffect(() => {
+    function closeOnEscape(event: globalThis.KeyboardEvent) {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    }
+
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [onClose]);
+
   function handleDetailsSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     onUpdateDetails(
@@ -1192,10 +1215,26 @@ function TaskDetails({
   }
 
   return (
-    <section className="task-details" aria-labelledby="selected-task-title">
+    <section
+      className="task-details"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="selected-task-title"
+    >
       <div className="detail-heading">
         <p className="eyebrow">TAREFA SELECIONADA</p>
-        <h2 id="selected-task-title">{task.title}</h2>
+        <div className="detail-title-row">
+          <h2 id="selected-task-title">{task.title}</h2>
+          <button
+            className="detail-close-button"
+            type="button"
+            aria-label="Fechar detalhes da tarefa"
+            onClick={onClose}
+            autoFocus
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
         <form className="task-detail-form" onSubmit={handleDetailsSubmit}>
           <label className="detail-field" htmlFor="task-title">
             <span>Título</span>
