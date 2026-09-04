@@ -245,21 +245,19 @@ The user must be able to:
 
 Linking a note to a task must always be optional.
 
-## 8. Overview and reports
+## 8. Dashboard
 
 The application should present:
 
 - completed and pending task counts;
-- progress by category;
+- tasks with missed planning;
 - overdue tasks;
 - total tracked time;
-- tracked time by task;
-- tracked time by category;
-- estimated time compared with actual time;
-- time distribution over a selected period;
-- task completion history.
+- the task associated with an active work session.
 
-Avoid excessive charts in the MVP. Select only the indicators needed to answer:
+The MVP dashboard should use simple cards and lists without charts, period
+selection, or planned-versus-actual comparisons. Detailed reports can be
+considered later if the dashboard is not enough to answer:
 
 - What do I need to do?
 - What have I completed?
@@ -316,7 +314,7 @@ These core functions must work without an internet connection:
 - recording work sessions;
 - creating and editing notes;
 - searching local data;
-- viewing reports;
+- viewing the dashboard;
 - exporting data;
 - creating and restoring backups.
 
@@ -531,7 +529,7 @@ Return a complete functional specification with exactly these top-level sections
 12. Required screens
 13. Local storage and backups
 14. Installation, updates, and uninstallation
-15. Metrics and reports
+15. Dashboard
 16. Risks, ambiguities, and pending decisions
 17. MVP acceptance criteria
 18. Recommended next steps
@@ -563,7 +561,7 @@ The resulting specification must define the expected behavior for all of these c
 5. The specification defines whether a parent task can be completed while subtasks remain incomplete.
 6. An overdue task is never rescheduled silently.
 7. A note that is not linked to any task can still be created, edited, searched, and archived.
-8. A report with no data displays a useful empty state rather than a broken chart.
+8. A dashboard with no data displays useful empty states rather than broken content.
 9. All core features continue to work without an internet connection.
 10. Data remains available after the application and computer are restarted.
 11. Installing a newer application version preserves tasks, notes, categories, settings, and time records.

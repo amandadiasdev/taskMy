@@ -15,7 +15,9 @@ core, a local SQLite database, and a PySide6 shell.
 Implemented flows include task capture and completion, editable task details,
 weekly planning, subtasks, priorities, planned and actual time, categories,
 work sessions, Markdown notes, note file transfer, and global search across
-tasks and notes. Task descriptions preserve Markdown text in local storage.
+tasks and notes. A local dashboard summarizes pending and completed tasks,
+attention states, tracked time, and the active work session. Task descriptions
+preserve Markdown text in local storage.
 
 The disposable UI prototype remains available under `prototype/taskmy-ui/`.
 
