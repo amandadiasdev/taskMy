@@ -186,6 +186,26 @@ class SQLiteTaskRepository:
             ).fetchall()
             return [self._row_to_task(connection, row) for row in rows]
 
+    def search_tasks(self, query: str) -> list[Task]:
+        escaped_query = (
+            query.strip()
+            .replace("!", "!!")
+            .replace("%", "!%")
+            .replace("_", "!_")
+        )
+        pattern = f"%{escaped_query}%"
+        with self._database.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT *
+                FROM tasks
+                WHERE title LIKE ? ESCAPE '!' COLLATE NOCASE
+                ORDER BY created_at DESC, id DESC
+                """,
+                (pattern,),
+            ).fetchall()
+            return [self._row_to_task(connection, row) for row in rows]
+
     def save(self, task: Task) -> None:
         completed_at = (
             task.completed_at.isoformat() if task.completed_at else None

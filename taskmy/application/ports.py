@@ -30,6 +30,24 @@ class NoteFileGateway(Protocol):
         ...
 
 
+class NoteSearchRepository(Protocol):
+    """Small seam for searching persisted notes."""
+
+    def search_notes(
+        self,
+        query: str,
+        archived: bool = False,
+    ) -> list[Note]:
+        ...
+
+
+class TaskSearchRepository(Protocol):
+    """Small seam for searching persisted tasks."""
+
+    def search_tasks(self, query: str) -> list[Task]:
+        ...
+
+
 class CategoryRepository(Protocol):
     """Small seam used by category use cases to access persisted categories."""
 
