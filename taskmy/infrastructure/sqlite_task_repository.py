@@ -4,7 +4,7 @@ import sqlite3
 from datetime import date, datetime, timezone
 
 from taskmy.domain.category import Category, DuplicateCategoryName
-from taskmy.domain.task import Subtask, Task, TaskStatus
+from taskmy.domain.task import Subtask, Task, TaskPriority, TaskStatus
 from taskmy.domain.work_session import (
     ActiveWorkSessionExists,
     WorkSession,
@@ -214,10 +214,24 @@ class SQLiteTaskRepository:
             cursor = connection.execute(
                 """
                 UPDATE tasks
-                SET status = ?, completed_at = ?
+                SET
+                    title = ?,
+                    description = ?,
+                    priority = ?,
+                    planned_time_minutes = ?,
+                    status = ?,
+                    completed_at = ?
                 WHERE id = ?
                 """,
-                (task.status.value, completed_at, task.id),
+                (
+                    task.title,
+                    task.description,
+                    task.priority.value if task.priority else None,
+                    task.planned_time_minutes,
+                    task.status.value,
+                    completed_at,
+                    task.id,
+                ),
             )
             if cursor.rowcount != 1:
                 raise LookupError(f"Task {task.id} was not found.")
@@ -474,6 +488,13 @@ class SQLiteTaskRepository:
         return Task(
             id=row["id"],
             title=row["title"],
+            description=row["description"],
+            priority=(
+                TaskPriority(row["priority"])
+                if row["priority"]
+                else None
+            ),
+            planned_time_minutes=row["planned_time_minutes"],
             status=TaskStatus(row["status"]),
             planned_date=(
                 date.fromisoformat(row["planned_date"])

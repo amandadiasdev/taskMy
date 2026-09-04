@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 
 
-LATEST_SCHEMA_VERSION = 6
+LATEST_SCHEMA_VERSION = 7
 
 
 def default_database_path() -> Path:
@@ -70,6 +70,10 @@ class SQLiteDatabase:
 
             if current_version < 6:
                 self._apply_schema_v6(connection)
+                current_version = 6
+
+            if current_version < 7:
+                self._apply_schema_v7(connection)
 
     @staticmethod
     def _apply_schema_v1(connection: sqlite3.Connection) -> None:
@@ -275,5 +279,34 @@ class SQLiteDatabase:
             """
             INSERT INTO schema_migrations (version, applied_at)
             VALUES (6, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            """
+        )
+
+    @staticmethod
+    def _apply_schema_v7(connection: sqlite3.Connection) -> None:
+        connection.execute(
+            "ALTER TABLE tasks ADD COLUMN description TEXT"
+        )
+        connection.execute(
+            """
+            ALTER TABLE tasks
+            ADD COLUMN priority TEXT
+                CHECK (priority IS NULL OR priority IN ('low', 'medium', 'high'))
+            """
+        )
+        connection.execute(
+            """
+            ALTER TABLE tasks
+            ADD COLUMN planned_time_minutes INTEGER
+                CHECK (
+                    planned_time_minutes IS NULL
+                    OR planned_time_minutes > 0
+                )
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO schema_migrations (version, applied_at)
+            VALUES (7, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
             """
         )

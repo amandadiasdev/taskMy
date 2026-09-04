@@ -13,6 +13,12 @@ class TaskStatus(StrEnum):
     COMPLETED = "completed"
 
 
+class TaskPriority(StrEnum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
 class TaskDomainError(ValueError):
     """Base error for invalid task state or data."""
 
@@ -23,6 +29,10 @@ class EmptyTaskTitle(TaskDomainError):
 
 class EmptySubtaskTitle(TaskDomainError):
     """Raised when a subtask does not have a meaningful title."""
+
+
+class InvalidPlannedTime(TaskDomainError):
+    """Raised when planned time is not a positive number of minutes."""
 
 
 class SubtaskNotFound(TaskDomainError):
@@ -72,6 +82,9 @@ class Subtask:
 class Task:
     id: int
     title: str
+    description: str | None = None
+    priority: TaskPriority | None = None
+    planned_time_minutes: int | None = None
     status: TaskStatus = TaskStatus.NOT_STARTED
     planned_date: date | None = None
     due_date: date | None = None
@@ -89,6 +102,11 @@ class Task:
             raise EmptyTaskTitle()
         if self.id < 0:
             raise TaskDomainError("A task identifier cannot be negative.")
+        if (
+            self.planned_time_minutes is not None
+            and self.planned_time_minutes <= 0
+        ):
+            raise InvalidPlannedTime()
 
     @classmethod
     def create(cls, title: str) -> Task:
@@ -159,6 +177,22 @@ class Task:
 
     def plan_for(self, planned_date: date | None) -> Task:
         return replace(self, planned_date=planned_date)
+
+    def update_details(
+        self,
+        title: str,
+        description: str,
+        priority: TaskPriority | None,
+        planned_time_minutes: int | None,
+    ) -> Task:
+        normalized_description = description.strip() or None
+        return replace(
+            self,
+            title=title.strip(),
+            description=normalized_description,
+            priority=priority,
+            planned_time_minutes=planned_time_minutes,
+        )
 
     def with_due_date(self, due_date: date | None) -> Task:
         return replace(self, due_date=due_date)

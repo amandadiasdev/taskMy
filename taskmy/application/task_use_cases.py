@@ -9,6 +9,7 @@ from taskmy.domain.task import (
     Subtask,
     Task,
     TaskCompletionBlocked,
+    TaskPriority,
     TaskStatus,
 )
 from taskmy.domain.work_session import (
@@ -220,6 +221,9 @@ class SubtaskView:
 class TaskView:
     id: int
     title: str
+    description: str | None
+    priority: str | None
+    planned_time_minutes: int | None
     status: str
     planned_date: str | None
     due_date: str | None
@@ -245,6 +249,9 @@ class TaskView:
         return cls(
             id=task.id,
             title=task.title,
+            description=task.description,
+            priority=task.priority.value if task.priority else None,
+            planned_time_minutes=task.planned_time_minutes,
             status=task.status.value,
             planned_date=(
                 task.planned_date.isoformat()
@@ -278,6 +285,9 @@ class TaskView:
         return {
             "id": self.id,
             "title": self.title,
+            "description": self.description,
+            "priority": self.priority,
+            "plannedTimeMinutes": self.planned_time_minutes,
             "status": self.status,
             "plannedDate": self.planned_date,
             "dueDate": self.due_date,
@@ -301,6 +311,32 @@ class CreateTask:
 
     def execute(self, title: str) -> TaskView:
         return TaskView.from_task(self._repository.create(title))
+
+
+class UpdateTaskDetails:
+    def __init__(self, repository: TaskRepository) -> None:
+        self._repository = repository
+
+    def execute(
+        self,
+        task_id: int,
+        title: str,
+        description: str,
+        priority: TaskPriority | None,
+        planned_time_minutes: int | None,
+    ) -> TaskView:
+        task = self._repository.get(task_id)
+        if task is None:
+            raise TaskNotFound(f"Task {task_id} was not found.")
+
+        updated_task = task.update_details(
+            title,
+            description,
+            priority,
+            planned_time_minutes,
+        )
+        self._repository.save(updated_task)
+        return TaskView.from_task(updated_task)
 
 
 class ListWeekTasks:
@@ -413,4 +449,5 @@ __all__ = [
     "ToggleSubtask",
     "ToggleTaskCompletion",
     "UpdateCategory",
+    "UpdateTaskDetails",
 ]
