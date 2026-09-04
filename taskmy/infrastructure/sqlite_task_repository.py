@@ -162,7 +162,15 @@ class SQLiteTaskRepository:
     def get(self, task_id: int) -> Task | None:
         with self._database.connect() as connection:
             row = connection.execute(
-                "SELECT * FROM tasks WHERE id = ?",
+                "SELECT * FROM tasks WHERE id = ? AND trashed_at IS NULL",
+                (task_id,),
+            ).fetchone()
+            return self._row_to_task(connection, row) if row else None
+
+    def get_trashed(self, task_id: int) -> Task | None:
+        with self._database.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM tasks WHERE id = ? AND trashed_at IS NOT NULL",
                 (task_id,),
             ).fetchone()
             return self._row_to_task(connection, row) if row else None
@@ -174,8 +182,11 @@ class SQLiteTaskRepository:
                 """
                 SELECT *
                 FROM tasks
-                WHERE planned_date IS NULL
-                   OR planned_date BETWEEN ? AND ?
+                WHERE trashed_at IS NULL
+                  AND (
+                    planned_date IS NULL
+                    OR planned_date BETWEEN ? AND ?
+                  )
                 ORDER BY
                     CASE WHEN planned_date IS NULL THEN 0 ELSE 1 END,
                     planned_date,
@@ -189,7 +200,19 @@ class SQLiteTaskRepository:
     def list_dashboard_tasks(self) -> list[Task]:
         with self._database.connect() as connection:
             rows = connection.execute(
-                "SELECT * FROM tasks ORDER BY id"
+                "SELECT * FROM tasks WHERE trashed_at IS NULL ORDER BY id"
+            ).fetchall()
+            return [self._row_to_task(connection, row) for row in rows]
+
+    def list_trashed(self) -> list[Task]:
+        with self._database.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT *
+                FROM tasks
+                WHERE trashed_at IS NOT NULL
+                ORDER BY trashed_at DESC, id DESC
+                """
             ).fetchall()
             return [self._row_to_task(connection, row) for row in rows]
 
@@ -206,7 +229,8 @@ class SQLiteTaskRepository:
                 """
                 SELECT *
                 FROM tasks
-                WHERE title LIKE ? ESCAPE '!' COLLATE NOCASE
+                WHERE trashed_at IS NULL
+                  AND title LIKE ? ESCAPE '!' COLLATE NOCASE
                 ORDER BY created_at DESC, id DESC
                 """,
                 (pattern,),
@@ -227,7 +251,8 @@ class SQLiteTaskRepository:
                     priority = ?,
                     planned_time_minutes = ?,
                     status = ?,
-                    completed_at = ?
+                    completed_at = ?,
+                    trashed_at = ?
                 WHERE id = ?
                 """,
                 (
@@ -237,6 +262,7 @@ class SQLiteTaskRepository:
                     task.planned_time_minutes,
                     task.status.value,
                     completed_at,
+                    task.trashed_at.isoformat() if task.trashed_at else None,
                     task.id,
                 ),
             )
@@ -520,6 +546,11 @@ class SQLiteTaskRepository:
             completed_at=(
                 _parse_datetime(row["completed_at"])
                 if row["completed_at"]
+                else None
+            ),
+            trashed_at=(
+                _parse_datetime(row["trashed_at"])
+                if row["trashed_at"]
                 else None
             ),
             subtasks=subtasks,

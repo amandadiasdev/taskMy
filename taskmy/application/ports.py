@@ -55,6 +55,38 @@ class DashboardRepository(Protocol):
         ...
 
 
+class TaskTrashRepository(Protocol):
+    """Focused seam for the recoverable task lifecycle."""
+
+    def get(self, task_id: int) -> Task | None:
+        ...
+
+    def get_trashed(self, task_id: int) -> Task | None:
+        ...
+
+    def list_trashed(self) -> list[Task]:
+        ...
+
+    def save(self, task: Task) -> None:
+        ...
+
+
+class NoteTrashRepository(Protocol):
+    """Focused seam for the recoverable note lifecycle."""
+
+    def get(self, note_id: int) -> Note | None:
+        ...
+
+    def get_trashed(self, note_id: int) -> Note | None:
+        ...
+
+    def list_trashed(self) -> list[Note]:
+        ...
+
+    def update(self, note: Note) -> Note | None:
+        ...
+
+
 class CategoryRepository(Protocol):
     """Small seam used by category use cases to access persisted categories."""
 

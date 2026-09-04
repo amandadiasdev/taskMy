@@ -55,12 +55,21 @@ class SQLiteNoteRepository:
             archived=note.archived,
             created_at=created_at,
             updated_at=updated_at,
+            trashed_at=note.trashed_at,
         )
 
     def get(self, note_id: int) -> Note | None:
         with self._database.connect() as connection:
             row = connection.execute(
-                "SELECT * FROM notes WHERE id = ?",
+                "SELECT * FROM notes WHERE id = ? AND trashed_at IS NULL",
+                (note_id,),
+            ).fetchone()
+            return self._row_to_note(row) if row else None
+
+    def get_trashed(self, note_id: int) -> Note | None:
+        with self._database.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM notes WHERE id = ? AND trashed_at IS NOT NULL",
                 (note_id,),
             ).fetchone()
             return self._row_to_note(row) if row else None
@@ -71,10 +80,22 @@ class SQLiteNoteRepository:
                 """
                 SELECT *
                 FROM notes
-                WHERE archived = ?
+                WHERE archived = ? AND trashed_at IS NULL
                 ORDER BY pinned DESC, updated_at DESC, id DESC
                 """,
                 (int(archived),),
+            ).fetchall()
+            return [self._row_to_note(row) for row in rows]
+
+    def list_trashed(self) -> list[Note]:
+        with self._database.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT *
+                FROM notes
+                WHERE trashed_at IS NOT NULL
+                ORDER BY trashed_at DESC, id DESC
+                """
             ).fetchall()
             return [self._row_to_note(row) for row in rows]
 
@@ -96,6 +117,7 @@ class SQLiteNoteRepository:
                 SELECT *
                 FROM notes
                 WHERE archived = ?
+                  AND trashed_at IS NULL
                   AND (
                     title LIKE ? ESCAPE '!' COLLATE NOCASE
                     OR content_markdown LIKE ? ESCAPE '!' COLLATE NOCASE
@@ -119,7 +141,8 @@ class SQLiteNoteRepository:
                     task_id = ?,
                     pinned = ?,
                     archived = ?,
-                    updated_at = ?
+                    updated_at = ?,
+                    trashed_at = ?
                 WHERE id = ?
                 """,
                 (
@@ -130,6 +153,7 @@ class SQLiteNoteRepository:
                     int(note.pinned),
                     int(note.archived),
                     note.updated_at.isoformat(),
+                    note.trashed_at.isoformat() if note.trashed_at else None,
                     note.id,
                 ),
             )
@@ -147,4 +171,9 @@ class SQLiteNoteRepository:
             archived=bool(row["archived"]),
             created_at=_parse_datetime(row["created_at"]),
             updated_at=_parse_datetime(row["updated_at"]),
+            trashed_at=(
+                _parse_datetime(row["trashed_at"])
+                if row["trashed_at"]
+                else None
+            ),
         )

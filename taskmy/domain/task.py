@@ -58,6 +58,15 @@ class TaskStartBlocked(TaskDomainError):
         )
 
 
+class TaskTrashBlockedByActiveWorkSession(TaskDomainError):
+    """Raised when an active work session prevents recoverable removal."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "A task cannot be moved to trash while a work session is active."
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class Subtask:
     id: int
@@ -93,6 +102,7 @@ class Task:
     category_color: str | None = None
     created_at: datetime | None = None
     completed_at: datetime | None = None
+    trashed_at: datetime | None = None
     subtasks: tuple[Subtask, ...] = ()
     work_sessions: tuple[WorkSession, ...] = ()
     sort_order: int = 0
@@ -196,6 +206,18 @@ class Task:
 
     def with_due_date(self, due_date: date | None) -> Task:
         return replace(self, due_date=due_date)
+
+    def move_to_trash(self) -> Task:
+        if self.active_work_session is not None:
+            raise TaskTrashBlockedByActiveWorkSession()
+        if self.trashed_at is not None:
+            return self
+        return replace(self, trashed_at=datetime.now(timezone.utc))
+
+    def restore_from_trash(self) -> Task:
+        if self.trashed_at is None:
+            return self
+        return replace(self, trashed_at=None)
 
     def is_planning_missed(self, reference_date: date) -> bool:
         return (

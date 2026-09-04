@@ -23,6 +23,7 @@ class Note:
     archived: bool = False
     created_at: datetime | None = None
     updated_at: datetime | None = None
+    trashed_at: datetime | None = None
 
     def __post_init__(self) -> None:
         if self.id < 0:
@@ -83,5 +84,20 @@ class Note:
         return replace(
             self,
             archived=False,
+            updated_at=datetime.now(timezone.utc),
+        )
+
+    def move_to_trash(self) -> Note:
+        if self.trashed_at is not None:
+            return self
+        now = datetime.now(timezone.utc)
+        return replace(self, trashed_at=now, updated_at=now)
+
+    def restore_from_trash(self) -> Note:
+        if self.trashed_at is None:
+            return self
+        return replace(
+            self,
+            trashed_at=None,
             updated_at=datetime.now(timezone.utc),
         )

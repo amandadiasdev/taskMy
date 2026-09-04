@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 
 
-LATEST_SCHEMA_VERSION = 7
+LATEST_SCHEMA_VERSION = 8
 
 
 def default_database_path() -> Path:
@@ -74,6 +74,10 @@ class SQLiteDatabase:
 
             if current_version < 7:
                 self._apply_schema_v7(connection)
+                current_version = 7
+
+            if current_version < 8:
+                self._apply_schema_v8(connection)
 
     @staticmethod
     def _apply_schema_v1(connection: sqlite3.Connection) -> None:
@@ -308,5 +312,22 @@ class SQLiteDatabase:
             """
             INSERT INTO schema_migrations (version, applied_at)
             VALUES (7, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            """
+        )
+
+    @staticmethod
+    def _apply_schema_v8(connection: sqlite3.Connection) -> None:
+        connection.execute("ALTER TABLE tasks ADD COLUMN trashed_at TEXT")
+        connection.execute("ALTER TABLE notes ADD COLUMN trashed_at TEXT")
+        connection.execute(
+            "CREATE INDEX tasks_trashed_at ON tasks(trashed_at)"
+        )
+        connection.execute(
+            "CREATE INDEX notes_trashed_at ON notes(trashed_at)"
+        )
+        connection.execute(
+            """
+            INSERT INTO schema_migrations (version, applied_at)
+            VALUES (8, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
             """
         )
