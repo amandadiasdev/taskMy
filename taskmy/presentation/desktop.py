@@ -43,6 +43,13 @@ from taskmy.application.task_use_cases import (
     UpdateCategory,
     UpdateTaskDetails,
 )
+from taskmy.application.trash_use_cases import (
+    ListTrash,
+    MoveNoteToTrash,
+    MoveTaskToTrash,
+    RestoreNoteFromTrash,
+    RestoreTaskFromTrash,
+)
 from taskmy.infrastructure.sqlite_database import (
     SQLiteDatabase,
     default_database_path,
@@ -56,6 +63,7 @@ from taskmy.presentation.bridge import TaskBridge
 from taskmy.presentation.dashboard_bridge import DashboardBridge
 from taskmy.presentation.note_bridge import NoteBridge
 from taskmy.presentation.search_bridge import SearchBridge
+from taskmy.presentation.trash_bridge import TrashBridge
 
 
 def project_root() -> Path:
@@ -117,6 +125,13 @@ def main(argv: list[str] | None = None) -> int:
         )
     )
     dashboard_bridge = DashboardBridge(GetDashboard(repository))
+    trash_bridge = TrashBridge(
+        list_trash=ListTrash(repository, note_repository),
+        move_task_to_trash=MoveTaskToTrash(repository),
+        move_note_to_trash=MoveNoteToTrash(note_repository),
+        restore_task_from_trash=RestoreTaskFromTrash(repository),
+        restore_note_from_trash=RestoreNoteFromTrash(note_repository),
+    )
 
     page = QWebEngineView()
     channel = QWebChannel(page.page())
@@ -124,6 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     channel.registerObject("taskMyNoteBridge", note_bridge)
     channel.registerObject("taskMySearchBridge", search_bridge)
     channel.registerObject("taskMyDashboardBridge", dashboard_bridge)
+    channel.registerObject("taskMyTrashBridge", trash_bridge)
     page.page().setWebChannel(channel)
 
     index_path = frontend_index_path()

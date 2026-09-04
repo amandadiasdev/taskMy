@@ -1066,6 +1066,139 @@ h2 {
   background: var(--aqua);
 }
 
+.danger-button {
+  flex: 0 0 auto;
+  padding: 10px 14px;
+  border: 1px solid #a9635d;
+  border-radius: 9px;
+  background: #fff0ec;
+  color: #713b37;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.danger-button:hover:not(:disabled) {
+  background: var(--blush);
+  color: var(--ink);
+}
+
+.trash-blocked-message {
+  color: #713b37;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.trash-page {
+  max-width: 980px;
+}
+
+.trash-header {
+  margin-bottom: 28px;
+}
+
+.trash-header p:last-child {
+  max-width: 620px;
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.trash-state {
+  padding: 28px;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 48%);
+  color: var(--muted);
+  text-align: center;
+}
+
+.trash-state.is-empty {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+}
+
+.trash-state.is-empty > span {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--aqua);
+  color: var(--ink);
+  font-size: 20px;
+}
+
+.trash-state strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.trash-state p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.trash-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trash-item {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fffaf0;
+  box-shadow: 0 3px 10px rgb(36 59 83 / 4%);
+}
+
+.trash-item > div {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.trash-item strong,
+.trash-item small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trash-item strong {
+  font-size: 14px;
+}
+
+.trash-item small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.trash-kind {
+  padding: 6px 8px;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.trash-kind.is-task {
+  background: var(--aqua);
+}
+
+.trash-kind.is-note {
+  background: var(--blue);
+}
+
 .notice {
   position: fixed;
   z-index: 11;

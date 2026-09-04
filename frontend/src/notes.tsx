@@ -5,6 +5,8 @@ import {
   type Category,
   type Note,
   type NoteBridge,
+  type TrashBridge,
+  type TrashItem,
 } from './bridge';
 
 type TaskOption = {
@@ -37,12 +39,14 @@ function draftFromNote(note: Note): NoteDraft {
 
 export function NotesPage({
   bridge,
+  trashBridge,
   categories,
   tasks,
   onNotice,
   onError,
 }: {
   bridge: NoteBridge | null;
+  trashBridge: TrashBridge | null;
   categories: Category[];
   tasks: TaskOption[];
   onNotice: (message: string) => void;
@@ -259,6 +263,40 @@ export function NotesPage({
     }
   }
 
+  async function moveNoteToTrash() {
+    if (!trashBridge || selectedNoteId === null) return;
+    const selectedNote = notes.find((note) => note.id === selectedNoteId);
+    if (
+      !selectedNote ||
+      !window.confirm(`Mover a nota ${selectedNote.title} para a lixeira?`)
+    ) {
+      return;
+    }
+
+    try {
+      const response = await callBridge<{ item: TrashItem }>(
+        trashBridge.move_note_to_trash,
+        selectedNoteId,
+      );
+      if (!response.ok) {
+        onNotice(response.error.message);
+        return;
+      }
+      setNotes((current) =>
+        current.filter((note) => note.id !== selectedNoteId),
+      );
+      setSelectedNoteId(null);
+      setDraft(emptyDraft);
+      onNotice('Nota movida para a lixeira.');
+    } catch (error) {
+      onNotice(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível mover a nota para a lixeira.',
+      );
+    }
+  }
+
   async function saveNote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!bridge) return;
@@ -443,6 +481,16 @@ export function NotesPage({
                   onClick={() => void restoreNote()}
                 >
                   Restaurar
+                </button>
+              )}
+              {selectedNote && (
+                <button
+                  className="danger-button"
+                  type="button"
+                  onClick={() => void moveNoteToTrash()}
+                  disabled={!trashBridge}
+                >
+                  Mover para a lixeira
                 </button>
               )}
               {!showArchived && (

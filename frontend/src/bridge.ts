@@ -49,6 +49,13 @@ export type Dashboard = {
   activeTask: DashboardTask | null;
 };
 
+export type TrashItem = {
+  kind: 'task' | 'note';
+  id: number;
+  title: string;
+  trashedAt: string;
+};
+
 type BridgeArgument = string | number;
 type RemoteMethod = (
   ...argumentsWithCallback: [...BridgeArgument[], callback: (payload: string) => void]
@@ -91,6 +98,14 @@ export type SearchBridge = {
 
 export type DashboardBridge = {
   get_dashboard: RemoteMethod;
+};
+
+export type TrashBridge = {
+  list_trash: RemoteMethod;
+  move_task_to_trash: RemoteMethod;
+  move_note_to_trash: RemoteMethod;
+  restore_task_from_trash: RemoteMethod;
+  restore_note_from_trash: RemoteMethod;
 };
 
 type WebChannel = {
@@ -171,6 +186,15 @@ export async function connectDashboardBridge(): Promise<DashboardBridge> {
     | undefined;
   if (!bridge) {
     throw new Error('A ponte da dashboard do taskMy não foi registrada.');
+  }
+  return bridge;
+}
+
+export async function connectTrashBridge(): Promise<TrashBridge> {
+  const channel = await connectChannel();
+  const bridge = channel.objects.taskMyTrashBridge as TrashBridge | undefined;
+  if (!bridge) {
+    throw new Error('A ponte da lixeira do taskMy não foi registrada.');
   }
   return bridge;
 }

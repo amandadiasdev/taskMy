@@ -15,6 +15,7 @@ import {
   connectDashboardBridge,
   connectNoteBridge,
   connectSearchBridge,
+  connectTrashBridge,
   type Category,
   type Dashboard,
   type DashboardBridge,
@@ -22,10 +23,13 @@ import {
   type SearchBridge,
   type SearchResult,
   type TaskBridge,
+  type TrashBridge,
+  type TrashItem,
 } from './bridge';
 import { DashboardPage } from './dashboard';
 import { GlobalSearchPage } from './global-search';
 import { NotesPage } from './notes';
+import { TrashPage } from './trash';
 import './styles.css';
 
 type TaskStatus = 'not_started' | 'in_progress' | 'completed';
@@ -107,11 +111,14 @@ function App() {
     useState<DashboardBridge | null>(null);
   const [noteBridge, setNoteBridge] = useState<NoteBridge | null>(null);
   const [searchBridge, setSearchBridge] = useState<SearchBridge | null>(null);
+  const [trashBridge, setTrashBridge] = useState<TrashBridge | null>(null);
   const [activeView, setActiveView] = useState<
-    'dashboard' | 'week' | 'notes' | 'search'
+    'dashboard' | 'week' | 'notes' | 'trash' | 'search'
   >('dashboard');
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [dashboardLoading, setDashboardLoading] = useState(false);
+  const [trashItems, setTrashItems] = useState<TrashItem[]>([]);
+  const [trashLoading, setTrashLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [submittedSearch, setSubmittedSearch] = useState('');
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
@@ -214,6 +221,31 @@ function App() {
     }
   }, [dashboardBridge]);
 
+  const loadTrash = useCallback(async () => {
+    if (!trashBridge) return;
+
+    setTrashLoading(true);
+    try {
+      const response = await callBridge<{ items: TrashItem[] }>(
+        trashBridge.list_trash,
+      );
+      if (response.ok) {
+        setTrashItems(response.items);
+        setBridgeError('');
+      } else {
+        setBridgeError(response.error.message);
+      }
+    } catch (error) {
+      setBridgeError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível carregar a lixeira.',
+      );
+    } finally {
+      setTrashLoading(false);
+    }
+  }, [trashBridge]);
+
   useEffect(() => {
     connectBridge()
       .then(setBridge)
@@ -263,6 +295,18 @@ function App() {
   }, []);
 
   useEffect(() => {
+    connectTrashBridge()
+      .then(setTrashBridge)
+      .catch((error: unknown) => {
+        setBridgeError(
+          error instanceof Error
+            ? error.message
+            : 'A ponte da lixeira não está disponível.',
+        );
+      });
+  }, []);
+
+  useEffect(() => {
     void loadTasks();
   }, [loadTasks]);
 
@@ -275,6 +319,12 @@ function App() {
       void loadDashboard();
     }
   }, [activeView, loadDashboard]);
+
+  useEffect(() => {
+    if (activeView === 'trash') {
+      void loadTrash();
+    }
+  }, [activeView, loadTrash]);
 
   function replaceTask(updatedTask: Task) {
     setTasks((current) =>
@@ -441,6 +491,56 @@ function App() {
 
     replaceTask(response.task);
     setNotice('Detalhes da tarefa salvos.');
+  }
+
+  async function handleMoveTaskToTrash(taskId: number) {
+    if (!trashBridge) return;
+    const task = tasks.find((item) => item.id === taskId);
+    if (
+      !task ||
+      !window.confirm(`Mover a tarefa ${task.title} para a lixeira?`)
+    ) {
+      return;
+    }
+
+    const response = await callBridge<{ item: TrashItem }>(
+      trashBridge.move_task_to_trash,
+      taskId,
+    );
+    if (!response.ok) {
+      setNotice(response.error.message);
+      return;
+    }
+
+    setTasks((current) => current.filter((item) => item.id !== taskId));
+    setSelectedTaskId(null);
+    setTrashItems((current) => [response.item, ...current]);
+    setNotice('Tarefa movida para a lixeira.');
+    void loadDashboard();
+  }
+
+  async function handleRestoreTrashItem(item: TrashItem) {
+    if (!trashBridge) return;
+    const method = item.kind === 'task'
+      ? trashBridge.restore_task_from_trash
+      : trashBridge.restore_note_from_trash;
+    const response = await callBridge<{ item: TrashItem }>(method, item.id);
+    if (!response.ok) {
+      setNotice(response.error.message);
+      return;
+    }
+
+    setTrashItems((current) =>
+      current.filter(
+        (currentItem) =>
+          currentItem.kind !== item.kind || currentItem.id !== item.id,
+      ),
+    );
+    setNotice(item.kind === 'task' ? 'Tarefa restaurada.' : 'Nota restaurada.');
+    if (item.kind === 'task') {
+      void loadTasks();
+      void loadDashboard();
+    }
   }
 
   async function handlePlanTask(taskId: number, plannedDate: string | null) {
@@ -643,6 +743,14 @@ function App() {
             <span aria-hidden="true">◫</span>
             Backlog
           </button>
+          <button
+            className={`nav-item ${activeView === 'trash' ? 'active' : ''}`}
+            type="button"
+            onClick={() => setActiveView('trash')}
+          >
+            <span aria-hidden="true">♲</span>
+            Lixeira
+          </button>
         </nav>
         <form
           className="global-search-form"
@@ -813,6 +921,7 @@ function App() {
             activeTaskId={activeTaskId}
             onStartWorkSession={handleStartWorkSession}
             onStopWorkSession={handleStopWorkSession}
+            onMoveToTrash={handleMoveTaskToTrash}
           />
         )}
       </section>
@@ -820,6 +929,7 @@ function App() {
         <section className="page-content">
           <NotesPage
             bridge={noteBridge}
+            trashBridge={trashBridge}
             categories={categories}
             tasks={tasks.map((task) => ({ id: task.id, title: task.title }))}
             onNotice={setNotice}
@@ -832,6 +942,12 @@ function App() {
             </div>
           )}
         </section>
+      ) : activeView === 'trash' ? (
+        <TrashPage
+          items={trashItems}
+          loading={trashLoading}
+          onRestore={(item) => void handleRestoreTrashItem(item)}
+        />
       ) : (
         <section className="page-content">
           <GlobalSearchPage
@@ -985,6 +1101,7 @@ function TaskDetails({
   activeTaskId,
   onStartWorkSession,
   onStopWorkSession,
+  onMoveToTrash,
 }: {
   task: Task;
   columns: WeekColumn[];
@@ -1006,6 +1123,7 @@ function TaskDetails({
   activeTaskId: number | null;
   onStartWorkSession: (taskId: number) => void;
   onStopWorkSession: (taskId: number) => void;
+  onMoveToTrash: (taskId: number) => void;
 }) {
   const sessionIsActive = task.activeWorkSessionId !== null;
   const anotherSessionIsActive =
@@ -1202,6 +1320,19 @@ function TaskDetails({
             <small>Reabra a tarefa para iniciar uma sessão.</small>
           )}
         </div>
+        <button
+          className="danger-button"
+          type="button"
+          disabled={sessionIsActive}
+          onClick={() => onMoveToTrash(task.id)}
+        >
+          Mover para a lixeira
+        </button>
+        {sessionIsActive && (
+          <small className="trash-blocked-message">
+            Encerre a sessão de trabalho antes de remover esta tarefa.
+          </small>
+        )}
       </div>
 
       {(task.planningMissed || task.overdue) && (
