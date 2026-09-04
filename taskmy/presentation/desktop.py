@@ -9,6 +9,7 @@ from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMainWindow
 
+from taskmy.application.dashboard_use_cases import GetDashboard
 from taskmy.application.note_use_cases import (
     ArchiveNote,
     CreateNote,
@@ -52,6 +53,7 @@ from taskmy.infrastructure.markdown_note_file_gateway import (
 from taskmy.infrastructure.sqlite_note_repository import SQLiteNoteRepository
 from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
 from taskmy.presentation.bridge import TaskBridge
+from taskmy.presentation.dashboard_bridge import DashboardBridge
 from taskmy.presentation.note_bridge import NoteBridge
 from taskmy.presentation.search_bridge import SearchBridge
 
@@ -114,12 +116,14 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
     )
+    dashboard_bridge = DashboardBridge(GetDashboard(repository))
 
     page = QWebEngineView()
     channel = QWebChannel(page.page())
     channel.registerObject("taskMyBridge", bridge)
     channel.registerObject("taskMyNoteBridge", note_bridge)
     channel.registerObject("taskMySearchBridge", search_bridge)
+    channel.registerObject("taskMyDashboardBridge", dashboard_bridge)
     page.page().setWebChannel(channel)
 
     index_path = frontend_index_path()

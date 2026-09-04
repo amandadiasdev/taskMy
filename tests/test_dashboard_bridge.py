@@ -1,0 +1,43 @@
+import json
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+
+from taskmy.application.dashboard_use_cases import GetDashboard
+from taskmy.infrastructure.sqlite_database import SQLiteDatabase
+from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
+from taskmy.presentation.dashboard_bridge import DashboardBridge
+
+
+class DashboardBridgeIntegrationTests(unittest.TestCase):
+    def test_bridge_returns_the_dashboard_as_json(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            repository = SQLiteTaskRepository(
+                SQLiteDatabase(Path(directory) / "taskmy.sqlite3")
+            )
+            pending_task = repository.create("Pending task")
+            completed_task = repository.create("Completed task")
+            repository.save(completed_task.complete())
+            repository.plan_task(pending_task.id, date(2026, 9, 3))
+            bridge = DashboardBridge(GetDashboard(repository))
+
+            response = json.loads(bridge.get_dashboard("2026-09-04"))
+
+            self.assertTrue(response["ok"])
+            self.assertEqual(response["dashboard"]["pendingTasks"], 1)
+            self.assertEqual(response["dashboard"]["completedTasks"], 1)
+            self.assertEqual(
+                response["dashboard"]["planningMissedTasks"],
+                [{"id": pending_task.id, "title": "Pending task"}],
+            )
+            self.assertEqual(response["dashboard"]["overdueTasks"], [])
+            self.assertEqual(
+                response["dashboard"]["totalActualTimeSeconds"],
+                0,
+            )
+            self.assertIsNone(response["dashboard"]["activeTask"])
+
+
+if __name__ == "__main__":
+    unittest.main()

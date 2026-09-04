@@ -12,14 +12,18 @@ import brandLogo from '../../BrandKit/taskmy.png';
 import {
   callBridge,
   connectBridge,
+  connectDashboardBridge,
   connectNoteBridge,
   connectSearchBridge,
   type Category,
+  type Dashboard,
+  type DashboardBridge,
   type NoteBridge,
   type SearchBridge,
   type SearchResult,
   type TaskBridge,
 } from './bridge';
+import { DashboardPage } from './dashboard';
 import { GlobalSearchPage } from './global-search';
 import { NotesPage } from './notes';
 import './styles.css';
@@ -99,9 +103,15 @@ function formatDuration(totalSeconds: number): string {
 
 function App() {
   const [bridge, setBridge] = useState<TaskBridge | null>(null);
+  const [dashboardBridge, setDashboardBridge] =
+    useState<DashboardBridge | null>(null);
   const [noteBridge, setNoteBridge] = useState<NoteBridge | null>(null);
   const [searchBridge, setSearchBridge] = useState<SearchBridge | null>(null);
-  const [activeView, setActiveView] = useState<'week' | 'notes' | 'search'>('week');
+  const [activeView, setActiveView] = useState<
+    'dashboard' | 'week' | 'notes' | 'search'
+  >('dashboard');
+  const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  const [dashboardLoading, setDashboardLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [submittedSearch, setSubmittedSearch] = useState('');
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
@@ -178,6 +188,32 @@ function App() {
     }
   }, [bridge]);
 
+  const loadDashboard = useCallback(async () => {
+    if (!dashboardBridge) return;
+
+    setDashboardLoading(true);
+    try {
+      const response = await callBridge<{ dashboard: Dashboard }>(
+        dashboardBridge.get_dashboard,
+        toIsoDate(new Date()),
+      );
+      if (response.ok) {
+        setDashboard(response.dashboard);
+        setBridgeError('');
+      } else {
+        setBridgeError(response.error.message);
+      }
+    } catch (error) {
+      setBridgeError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível carregar a visão geral.',
+      );
+    } finally {
+      setDashboardLoading(false);
+    }
+  }, [dashboardBridge]);
+
   useEffect(() => {
     connectBridge()
       .then(setBridge)
@@ -186,6 +222,18 @@ function App() {
           error instanceof Error
             ? error.message
             : 'A ponte desktop não está disponível.',
+        );
+      });
+  }, []);
+
+  useEffect(() => {
+    connectDashboardBridge()
+      .then(setDashboardBridge)
+      .catch((error: unknown) => {
+        setBridgeError(
+          error instanceof Error
+            ? error.message
+            : 'A ponte da dashboard não está disponível.',
         );
       });
   }, []);
@@ -221,6 +269,12 @@ function App() {
   useEffect(() => {
     void loadCategories();
   }, [loadCategories]);
+
+  useEffect(() => {
+    if (activeView === 'dashboard') {
+      void loadDashboard();
+    }
+  }, [activeView, loadDashboard]);
 
   function replaceTask(updatedTask: Task) {
     setTasks((current) =>
@@ -544,6 +598,9 @@ function App() {
   const completedCount = tasks.filter(
     (task) => task.status === 'completed',
   ).length;
+  const sidebarCompletedCount = dashboard?.completedTasks ?? completedCount;
+  const sidebarPendingCount =
+    dashboard?.pendingTasks ?? tasks.length - completedCount;
   const visibleTasks = tasks.filter(
     (task) => categoryFilter === null || task.categoryId === categoryFilter,
   );
@@ -554,6 +611,14 @@ function App() {
         <img className="brand-logo" src={brandLogo} alt="taskMy" />
         <p className="eyebrow">ORGANIZAÇÃO PESSOAL</p>
         <nav aria-label="Navegação principal">
+          <button
+            className={`nav-item ${activeView === 'dashboard' ? 'active' : ''}`}
+            type="button"
+            onClick={() => setActiveView('dashboard')}
+          >
+            <span aria-hidden="true">⌂</span>
+            Visão geral
+          </button>
           <button
             className={`nav-item ${activeView === 'week' ? 'active' : ''}`}
             type="button"
@@ -607,17 +672,23 @@ function App() {
         />
         <div className="sidebar-footer">
           <div className="mini-stat">
-            <strong>{completedCount}</strong>
+            <strong>{sidebarCompletedCount}</strong>
             <span>concluídas</span>
           </div>
           <div className="mini-stat">
-            <strong>{tasks.length - completedCount}</strong>
+            <strong>{sidebarPendingCount}</strong>
             <span>pendentes</span>
           </div>
         </div>
       </aside>
 
-      {activeView === 'week' ? (
+      {activeView === 'dashboard' ? (
+        <DashboardPage
+          dashboard={dashboard}
+          loading={dashboardLoading}
+          onOpenWeek={() => setActiveView('week')}
+        />
+      ) : activeView === 'week' ? (
       <section className="page-content" id="week">
         <header className="page-header">
           <div>

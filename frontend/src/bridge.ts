@@ -35,6 +35,20 @@ export type SearchResult = {
   title: string;
 };
 
+export type DashboardTask = {
+  id: number;
+  title: string;
+};
+
+export type Dashboard = {
+  pendingTasks: number;
+  completedTasks: number;
+  planningMissedTasks: DashboardTask[];
+  overdueTasks: DashboardTask[];
+  totalActualTimeSeconds: number;
+  activeTask: DashboardTask | null;
+};
+
 type BridgeArgument = string | number;
 type RemoteMethod = (
   ...argumentsWithCallback: [...BridgeArgument[], callback: (payload: string) => void]
@@ -73,6 +87,10 @@ export type NoteBridge = {
 
 export type SearchBridge = {
   search: RemoteMethod;
+};
+
+export type DashboardBridge = {
+  get_dashboard: RemoteMethod;
 };
 
 type WebChannel = {
@@ -142,6 +160,17 @@ export async function connectSearchBridge(): Promise<SearchBridge> {
   const bridge = channel.objects.taskMySearchBridge as SearchBridge | undefined;
   if (!bridge) {
     throw new Error('A ponte de busca do taskMy não foi registrada.');
+  }
+  return bridge;
+}
+
+export async function connectDashboardBridge(): Promise<DashboardBridge> {
+  const channel = await connectChannel();
+  const bridge = channel.objects.taskMyDashboardBridge as
+    | DashboardBridge
+    | undefined;
+  if (!bridge) {
+    throw new Error('A ponte da dashboard do taskMy não foi registrada.');
   }
   return bridge;
 }
