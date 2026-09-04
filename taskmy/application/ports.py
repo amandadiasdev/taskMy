@@ -4,6 +4,7 @@ from datetime import date
 from typing import Protocol
 
 from taskmy.domain.category import Category
+from taskmy.domain.note import Note
 from taskmy.domain.task import Task
 from taskmy.domain.work_session import WorkSession
 
@@ -29,6 +30,22 @@ class CategoryRepository(Protocol):
         ...
 
     def archive_category(self, category_id: int) -> Category | None:
+        ...
+
+
+class NoteRepository(Protocol):
+    """Small seam used by note use cases to access persisted notes."""
+
+    def create(self, note: Note) -> Note:
+        ...
+
+    def get(self, note_id: int) -> Note | None:
+        ...
+
+    def list_notes(self) -> list[Note]:
+        ...
+
+    def update(self, note: Note) -> Note | None:
         ...
 
 

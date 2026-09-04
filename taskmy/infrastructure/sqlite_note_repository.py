@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+import sqlite3
+from datetime import datetime, timezone
+
+from taskmy.domain.note import Note
+from taskmy.infrastructure.sqlite_database import SQLiteDatabase
+
+
+def _parse_datetime(value: str) -> datetime:
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+class SQLiteNoteRepository:
+    def __init__(self, database: SQLiteDatabase) -> None:
+        self._database = database
+        self._database.initialize()
+
+    def create(self, note: Note) -> Note:
+        created_at = note.created_at or datetime.now(timezone.utc)
+        updated_at = note.updated_at or created_at
+        with self._database.connect() as connection:
+            cursor = connection.execute(
+                """
+                INSERT INTO notes (
+                    title,
+                    content_markdown,
+                    category_id,
+                    task_id,
+                    created_at,
+                    updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    note.title,
+                    note.content_markdown,
+                    note.category_id,
+                    note.task_id,
+                    created_at.isoformat(),
+                    updated_at.isoformat(),
+                ),
+            )
+        return Note(
+            id=int(cursor.lastrowid),
+            title=note.title,
+            content_markdown=note.content_markdown,
+            category_id=note.category_id,
+            task_id=note.task_id,
+            created_at=created_at,
+            updated_at=updated_at,
+        )
+
+    def get(self, note_id: int) -> Note | None:
+        with self._database.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM notes WHERE id = ?",
+                (note_id,),
+            ).fetchone()
+            return self._row_to_note(row) if row else None
+
+    def list_notes(self) -> list[Note]:
+        with self._database.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT *
+                FROM notes
+                ORDER BY updated_at DESC, id DESC
+                """
+            ).fetchall()
+            return [self._row_to_note(row) for row in rows]
+
+    def update(self, note: Note) -> Note | None:
+        if note.updated_at is None:
+            raise ValueError("An updated note must have an update timestamp.")
+        with self._database.connect() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE notes
+                SET title = ?,
+                    content_markdown = ?,
+                    category_id = ?,
+                    task_id = ?,
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    note.title,
+                    note.content_markdown,
+                    note.category_id,
+                    note.task_id,
+                    note.updated_at.isoformat(),
+                    note.id,
+                ),
+            )
+        return note if cursor.rowcount else None
+
+    @staticmethod
+    def _row_to_note(row: sqlite3.Row) -> Note:
+        return Note(
+            id=row["id"],
+            title=row["title"],
+            content_markdown=row["content_markdown"],
+            category_id=row["category_id"],
+            task_id=row["task_id"],
+            created_at=_parse_datetime(row["created_at"]),
+            updated_at=_parse_datetime(row["updated_at"]),
+        )

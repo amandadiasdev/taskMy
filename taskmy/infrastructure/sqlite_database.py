@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 
 
-LATEST_SCHEMA_VERSION = 4
+LATEST_SCHEMA_VERSION = 5
 
 
 def default_database_path() -> Path:
@@ -62,6 +62,10 @@ class SQLiteDatabase:
 
             if current_version < 4:
                 self._apply_schema_v4(connection)
+                current_version = 4
+
+            if current_version < 5:
+                self._apply_schema_v5(connection)
 
     @staticmethod
     def _apply_schema_v1(connection: sqlite3.Connection) -> None:
@@ -212,5 +216,37 @@ class SQLiteDatabase:
             """
             INSERT INTO schema_migrations (version, applied_at)
             VALUES (4, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            """
+        )
+
+    @staticmethod
+    def _apply_schema_v5(connection: sqlite3.Connection) -> None:
+        connection.execute(
+            """
+            CREATE TABLE notes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+                content_markdown TEXT NOT NULL DEFAULT '',
+                category_id INTEGER,
+                task_id INTEGER,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (category_id)
+                    REFERENCES categories(id) ON DELETE RESTRICT,
+                FOREIGN KEY (task_id)
+                    REFERENCES tasks(id) ON DELETE SET NULL
+            )
+            """
+        )
+        connection.execute(
+            "CREATE INDEX notes_category_id ON notes(category_id)"
+        )
+        connection.execute(
+            "CREATE INDEX notes_task_id ON notes(task_id)"
+        )
+        connection.execute(
+            """
+            INSERT INTO schema_migrations (version, applied_at)
+            VALUES (5, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
             """
         )
