@@ -19,6 +19,9 @@ tasks and notes. A local dashboard summarizes pending and completed tasks,
 attention states, tracked time, and the active work session. Task descriptions
 preserve Markdown text in local storage. Tasks and notes can also be moved to a
 recoverable trash and restored without losing their persisted data.
+Versioned local backups can be created manually, and an automatic backup check
+runs at launch and while the application remains open. Automatic retention
+keeps the eight most recent weekly copies without removing manual backups.
 
 The disposable UI prototype remains available under `prototype/taskmy-ui/`.
 
@@ -56,6 +59,8 @@ PYTHONPATH=. .venv/bin/python -m taskmy.presentation.desktop
 
 The desktop slice stores its SQLite database in the Linux application data
 directory, normally `~/.local/share/taskMy/taskmy.sqlite3`.
+The default backup directory is `~/.local/share/taskMy/backups` and can be
+changed from the Backups settings screen.
 
 ## Documentation
 
