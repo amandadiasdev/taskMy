@@ -12,9 +12,12 @@ import brandLogo from '../../BrandKit/taskmy.png';
 import {
   callBridge,
   connectBridge,
+  connectNoteBridge,
   type Category,
+  type NoteBridge,
   type TaskBridge,
 } from './bridge';
+import { NotesPage } from './notes';
 import './styles.css';
 
 type TaskStatus = 'not_started' | 'in_progress' | 'completed';
@@ -88,6 +91,8 @@ function formatDuration(totalSeconds: number): string {
 
 function App() {
   const [bridge, setBridge] = useState<TaskBridge | null>(null);
+  const [noteBridge, setNoteBridge] = useState<NoteBridge | null>(null);
+  const [activeView, setActiveView] = useState<'week' | 'notes'>('week');
   const [tasks, setTasks] = useState<Task[]>([]);
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
   const [title, setTitle] = useState('');
@@ -168,6 +173,18 @@ function App() {
           error instanceof Error
             ? error.message
             : 'A ponte desktop não está disponível.',
+        );
+      });
+  }, []);
+
+  useEffect(() => {
+    connectNoteBridge()
+      .then(setNoteBridge)
+      .catch((error: unknown) => {
+        setBridgeError(
+          error instanceof Error
+            ? error.message
+            : 'A ponte de notas não está disponível.',
         );
       });
   }, []);
@@ -452,14 +469,30 @@ function App() {
         <img className="brand-logo" src={brandLogo} alt="taskMy" />
         <p className="eyebrow">ORGANIZAÇÃO PESSOAL</p>
         <nav aria-label="Navegação principal">
-          <a className="nav-item active" href="#week">
+          <button
+            className={`nav-item ${activeView === 'week' ? 'active' : ''}`}
+            type="button"
+            onClick={() => setActiveView('week')}
+          >
             <span aria-hidden="true">▦</span>
             Semana
-          </a>
-          <a className="nav-item" href="#backlog">
+          </button>
+          <button
+            className={`nav-item ${activeView === 'notes' ? 'active' : ''}`}
+            type="button"
+            onClick={() => setActiveView('notes')}
+          >
+            <span aria-hidden="true">✎</span>
+            Notas
+          </button>
+          <button
+            className="nav-item"
+            type="button"
+            onClick={() => setActiveView('week')}
+          >
             <span aria-hidden="true">◫</span>
             Backlog
-          </a>
+          </button>
         </nav>
         <CategoryManager
           categories={categories}
@@ -479,6 +512,7 @@ function App() {
         </div>
       </aside>
 
+      {activeView === 'week' ? (
       <section className="page-content" id="week">
         <header className="page-header">
           <div>
@@ -605,6 +639,23 @@ function App() {
           />
         )}
       </section>
+      ) : (
+        <section className="page-content">
+          <NotesPage
+            bridge={noteBridge}
+            categories={categories}
+            tasks={tasks.map((task) => ({ id: task.id, title: task.title }))}
+            onNotice={setNotice}
+            onError={setBridgeError}
+          />
+          {bridgeError && (
+            <div className="bridge-error notes-bridge-error" role="alert">
+              <strong>Não foi possível acessar as notas.</strong>
+              <span>{bridgeError}</span>
+            </div>
+          )}
+        </section>
+      )}
 
       {notice && (
         <button

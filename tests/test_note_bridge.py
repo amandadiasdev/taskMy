@@ -93,6 +93,28 @@ class NoteBridgeIntegrationTests(unittest.TestCase):
             "## Result\n\n**Approved**",
         )
 
+    def test_bridge_creates_a_note_linked_to_real_category_and_task(self) -> None:
+        category = self.task_repository.create_category("University", "#6C63FF")
+        task = self.task_repository.create("Review architecture")
+
+        created = json.loads(
+            self.bridge.create_note(
+                "Review notes",
+                "- Check domain rules",
+                str(category.id),
+                str(task.id),
+            )
+        )
+        persisted = self.note_repository.get(created["note"]["id"])
+
+        self.assertTrue(created["ok"])
+        self.assertEqual(created["note"]["categoryId"], category.id)
+        self.assertEqual(created["note"]["taskId"], task.id)
+        self.assertIsNotNone(persisted)
+        assert persisted is not None
+        self.assertEqual(persisted.category_id, category.id)
+        self.assertEqual(persisted.task_id, task.id)
+
 
 if __name__ == "__main__":
     unittest.main()

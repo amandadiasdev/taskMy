@@ -17,6 +17,16 @@ export type Category = {
   archived: boolean;
 };
 
+export type Note = {
+  id: number;
+  title: string;
+  contentMarkdown: string;
+  categoryId: number | null;
+  taskId: number | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 type BridgeArgument = string | number;
 type RemoteMethod = (
   ...argumentsWithCallback: [...BridgeArgument[], callback: (payload: string) => void]
@@ -39,6 +49,12 @@ export type TaskBridge = {
   toggle_task_completion: RemoteMethod;
 };
 
+export type NoteBridge = {
+  list_notes: RemoteMethod;
+  create_note: RemoteMethod;
+  update_note: RemoteMethod;
+};
+
 type WebChannel = {
   objects: Record<string, unknown>;
 };
@@ -57,7 +73,11 @@ declare global {
   }
 }
 
-export function connectBridge(): Promise<TaskBridge> {
+let channelPromise: Promise<WebChannel> | null = null;
+
+function connectChannel(): Promise<WebChannel> {
+  if (channelPromise) return channelPromise;
+
   const transport = window.qt?.webChannelTransport;
   const WebChannel = window.QWebChannel;
   if (!transport || !WebChannel) {
@@ -66,23 +86,35 @@ export function connectBridge(): Promise<TaskBridge> {
     );
   }
 
-  return new Promise((resolve, reject) => {
+  channelPromise = new Promise((resolve, reject) => {
     try {
       new WebChannel(
         transport,
-        (channel: WebChannel) => {
-          const bridge = channel.objects.taskMyBridge as TaskBridge | undefined;
-          if (!bridge) {
-            reject(new Error('A ponte do taskMy não foi registrada.'));
-            return;
-          }
-          resolve(bridge);
-        },
+        (channel: WebChannel) => resolve(channel),
       );
     } catch (error) {
       reject(error instanceof Error ? error : new Error(String(error)));
     }
   });
+  return channelPromise;
+}
+
+export async function connectBridge(): Promise<TaskBridge> {
+  const channel = await connectChannel();
+  const bridge = channel.objects.taskMyBridge as TaskBridge | undefined;
+  if (!bridge) {
+    throw new Error('A ponte do taskMy não foi registrada.');
+  }
+  return bridge;
+}
+
+export async function connectNoteBridge(): Promise<NoteBridge> {
+  const channel = await connectChannel();
+  const bridge = channel.objects.taskMyNoteBridge as NoteBridge | undefined;
+  if (!bridge) {
+    throw new Error('A ponte de notas do taskMy não foi registrada.');
+  }
+  return bridge;
 }
 
 export function callBridge<T>(

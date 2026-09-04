@@ -9,6 +9,7 @@ from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMainWindow
 
+from taskmy.application.note_use_cases import CreateNote, ListNotes, UpdateNote
 from taskmy.application.task_use_cases import (
     AddSubtask,
     AssignTaskCategory,
@@ -29,8 +30,10 @@ from taskmy.infrastructure.sqlite_database import (
     SQLiteDatabase,
     default_database_path,
 )
+from taskmy.infrastructure.sqlite_note_repository import SQLiteNoteRepository
 from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
 from taskmy.presentation.bridge import TaskBridge
+from taskmy.presentation.note_bridge import NoteBridge
 
 
 def project_root() -> Path:
@@ -48,6 +51,7 @@ def main(argv: list[str] | None = None) -> int:
 
     database = SQLiteDatabase(default_database_path())
     repository = SQLiteTaskRepository(database)
+    note_repository = SQLiteNoteRepository(database)
     bridge = TaskBridge(
         create_task=CreateTask(repository),
         create_category=CreateCategory(repository),
@@ -64,10 +68,16 @@ def main(argv: list[str] | None = None) -> int:
         toggle_subtask=ToggleSubtask(repository),
         toggle_task_completion=ToggleTaskCompletion(repository),
     )
+    note_bridge = NoteBridge(
+        create_note=CreateNote(note_repository, repository, repository),
+        list_notes=ListNotes(note_repository),
+        update_note=UpdateNote(note_repository, repository, repository),
+    )
 
     page = QWebEngineView()
     channel = QWebChannel(page.page())
     channel.registerObject("taskMyBridge", bridge)
+    channel.registerObject("taskMyNoteBridge", note_bridge)
     page.page().setWebChannel(channel)
 
     index_path = frontend_index_path()
