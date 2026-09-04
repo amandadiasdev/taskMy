@@ -27,16 +27,20 @@ class SQLiteNoteRepository:
                     content_markdown,
                     category_id,
                     task_id,
+                    pinned,
+                    archived,
                     created_at,
                     updated_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     note.title,
                     note.content_markdown,
                     note.category_id,
                     note.task_id,
+                    int(note.pinned),
+                    int(note.archived),
                     created_at.isoformat(),
                     updated_at.isoformat(),
                 ),
@@ -47,6 +51,8 @@ class SQLiteNoteRepository:
             content_markdown=note.content_markdown,
             category_id=note.category_id,
             task_id=note.task_id,
+            pinned=note.pinned,
+            archived=note.archived,
             created_at=created_at,
             updated_at=updated_at,
         )
@@ -59,14 +65,16 @@ class SQLiteNoteRepository:
             ).fetchone()
             return self._row_to_note(row) if row else None
 
-    def list_notes(self) -> list[Note]:
+    def list_notes(self, archived: bool = False) -> list[Note]:
         with self._database.connect() as connection:
             rows = connection.execute(
                 """
                 SELECT *
                 FROM notes
-                ORDER BY updated_at DESC, id DESC
-                """
+                WHERE archived = ?
+                ORDER BY pinned DESC, updated_at DESC, id DESC
+                """,
+                (int(archived),),
             ).fetchall()
             return [self._row_to_note(row) for row in rows]
 
@@ -81,6 +89,8 @@ class SQLiteNoteRepository:
                     content_markdown = ?,
                     category_id = ?,
                     task_id = ?,
+                    pinned = ?,
+                    archived = ?,
                     updated_at = ?
                 WHERE id = ?
                 """,
@@ -89,6 +99,8 @@ class SQLiteNoteRepository:
                     note.content_markdown,
                     note.category_id,
                     note.task_id,
+                    int(note.pinned),
+                    int(note.archived),
                     note.updated_at.isoformat(),
                     note.id,
                 ),
@@ -103,6 +115,8 @@ class SQLiteNoteRepository:
             content_markdown=row["content_markdown"],
             category_id=row["category_id"],
             task_id=row["task_id"],
+            pinned=bool(row["pinned"]),
+            archived=bool(row["archived"]),
             created_at=_parse_datetime(row["created_at"]),
             updated_at=_parse_datetime(row["updated_at"]),
         )

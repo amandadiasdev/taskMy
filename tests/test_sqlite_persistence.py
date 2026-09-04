@@ -81,6 +81,10 @@ class SQLitePersistenceTests(unittest.TestCase):
                     row["name"]
                     for row in connection.execute("PRAGMA table_info(tasks)")
                 }
+                note_columns = {
+                    row["name"]
+                    for row in connection.execute("PRAGMA table_info(notes)")
+                }
                 tables = {
                     row["name"]
                     for row in connection.execute(
@@ -94,7 +98,9 @@ class SQLitePersistenceTests(unittest.TestCase):
             self.assertIn("due_date", columns)
             self.assertIn("work_sessions", tables)
             self.assertIn("notes", tables)
-            self.assertEqual(version, 5)
+            self.assertIn("pinned", note_columns)
+            self.assertIn("archived", note_columns)
+            self.assertEqual(version, 6)
 
     def test_category_migration_handles_a_legacy_non_hex_color(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

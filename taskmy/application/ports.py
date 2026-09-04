@@ -42,7 +42,7 @@ class NoteRepository(Protocol):
     def get(self, note_id: int) -> Note | None:
         ...
 
-    def list_notes(self) -> list[Note]:
+    def list_notes(self, archived: bool = False) -> list[Note]:
         ...
 
     def update(self, note: Note) -> Note | None:
