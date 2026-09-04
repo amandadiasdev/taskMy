@@ -16,3 +16,4 @@ __pycache__/
 .vscode/
 *.log
 .pytest_cache/
+graphify-out/
