@@ -3,6 +3,8 @@ prototype/taskmy-ui/node_modules/
 prototype/taskmy-ui/dist/
 frontend/node_modules/
 frontend/dist/
+/dist/
+/deployment/
 
 # Python local environments and generated files
 .venv/

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import sys
-from pathlib import Path
 
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QIcon
@@ -78,22 +77,17 @@ from taskmy.presentation.backup_bridge import BackupBridge
 from taskmy.presentation.backup_scheduler import AutomaticBackupScheduler
 from taskmy.presentation.dashboard_bridge import DashboardBridge
 from taskmy.presentation.note_bridge import NoteBridge
+from taskmy.presentation.resources import DesktopResources
 from taskmy.presentation.search_bridge import SearchBridge
 from taskmy.presentation.trash_bridge import TrashBridge
 
 
-def project_root() -> Path:
-    return Path(__file__).resolve().parents[2]
-
-
-def frontend_index_path() -> Path:
-    return project_root() / "frontend" / "dist" / "index.html"
-
-
 def main(argv: list[str] | None = None) -> int:
+    resources = DesktopResources.from_module_file(__file__)
     application = QApplication(argv or sys.argv)
     application.setApplicationName("taskMy")
     application.setApplicationVersion(__version__)
+    application.setDesktopFileName("taskmy")
 
     database = SQLiteDatabase(default_database_path())
     repository = SQLiteTaskRepository(database)
@@ -181,23 +175,14 @@ def main(argv: list[str] | None = None) -> int:
     channel.registerObject("taskMyBackupBridge", backup_bridge)
     page.page().setWebChannel(channel)
 
-    index_path = frontend_index_path()
+    index_path = resources.frontend_index
     if not index_path.exists():
         raise FileNotFoundError(
             f"Frontend build not found: {index_path}. Run npm run build in frontend."
         )
     page.load(QUrl.fromLocalFile(str(index_path)))
 
-    logo_path = (
-        project_root()
-        / "packaging"
-        / "linux"
-        / "icons"
-        / "hicolor"
-        / "512x512"
-        / "apps"
-        / "taskmy.png"
-    )
+    logo_path = resources.application_icon
     if logo_path.exists():
         window.setWindowIcon(QIcon(str(logo_path)))
     window.setCentralWidget(page)
