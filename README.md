@@ -12,9 +12,10 @@ The MVP is under active development through small vertical slices. The desktop
 application connects the approved weekly planning screen to a layered Python
 core, a local SQLite database, and a PySide6 shell.
 
-Implemented flows include task capture and completion, weekly planning,
-subtasks, categories, work sessions, Markdown notes, note file transfer, and
-global search across tasks and notes.
+Implemented flows include task capture and completion, editable task details,
+weekly planning, subtasks, priorities, planned and actual time, categories,
+work sessions, Markdown notes, note file transfer, and global search across
+tasks and notes. Task descriptions preserve Markdown text in local storage.
 
 The disposable UI prototype remains available under `prototype/taskmy-ui/`.
 
