@@ -12,6 +12,8 @@ from PySide6.QtWidgets import QApplication, QMainWindow
 from taskmy.application.note_use_cases import (
     ArchiveNote,
     CreateNote,
+    ExportNoteFile,
+    ImportNoteFile,
     ListNotes,
     RestoreNote,
     SearchNotes,
@@ -38,6 +40,9 @@ from taskmy.infrastructure.sqlite_database import (
     SQLiteDatabase,
     default_database_path,
 )
+from taskmy.infrastructure.markdown_note_file_gateway import (
+    MarkdownNoteFileGateway,
+)
 from taskmy.infrastructure.sqlite_note_repository import SQLiteNoteRepository
 from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
 from taskmy.presentation.bridge import TaskBridge
@@ -60,6 +65,11 @@ def main(argv: list[str] | None = None) -> int:
     database = SQLiteDatabase(default_database_path())
     repository = SQLiteTaskRepository(database)
     note_repository = SQLiteNoteRepository(database)
+    note_file_gateway = MarkdownNoteFileGateway()
+    window = QMainWindow()
+    window.setWindowTitle("taskMy")
+    window.setMinimumSize(960, 640)
+    window.resize(1280, 820)
     bridge = TaskBridge(
         create_task=CreateTask(repository),
         create_category=CreateCategory(repository),
@@ -84,6 +94,9 @@ def main(argv: list[str] | None = None) -> int:
         archive_note=ArchiveNote(note_repository),
         restore_note=RestoreNote(note_repository),
         search_notes=SearchNotes(note_repository),
+        import_note_file=ImportNoteFile(note_repository, note_file_gateway),
+        export_note_file=ExportNoteFile(note_repository, note_file_gateway),
+        dialog_parent=window,
     )
 
     page = QWebEngineView()
@@ -99,10 +112,6 @@ def main(argv: list[str] | None = None) -> int:
         )
     page.load(QUrl.fromLocalFile(str(index_path)))
 
-    window = QMainWindow()
-    window.setWindowTitle("taskMy")
-    window.setMinimumSize(960, 640)
-    window.resize(1280, 820)
     logo_path = project_root() / "BrandKit" / "taskmy.png"
     if logo_path.exists():
         window.setWindowIcon(QIcon(str(logo_path)))

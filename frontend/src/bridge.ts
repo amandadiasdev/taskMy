@@ -55,6 +55,8 @@ export type NoteBridge = {
   list_notes: RemoteMethod;
   list_archived_notes: RemoteMethod;
   search_notes: RemoteMethod;
+  import_markdown_note: RemoteMethod;
+  export_markdown_note: RemoteMethod;
   create_note: RemoteMethod;
   update_note: RemoteMethod;
   toggle_note_pinned: RemoteMethod;

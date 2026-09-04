@@ -783,6 +783,12 @@ h2 {
   margin-bottom: 28px;
 }
 
+.notes-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .notes-layout {
   display: grid;
   grid-template-columns: minmax(190px, 0.34fr) minmax(520px, 1fr);

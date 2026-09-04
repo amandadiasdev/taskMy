@@ -6,11 +6,16 @@ from pathlib import Path
 from taskmy.application.note_use_cases import (
     ArchiveNote,
     CreateNote,
+    ExportNoteFile,
+    ImportNoteFile,
     ListNotes,
     RestoreNote,
     SearchNotes,
     ToggleNotePinned,
     UpdateNote,
+)
+from taskmy.infrastructure.markdown_note_file_gateway import (
+    MarkdownNoteFileGateway,
 )
 from taskmy.infrastructure.sqlite_database import SQLiteDatabase
 from taskmy.infrastructure.sqlite_note_repository import SQLiteNoteRepository
@@ -26,6 +31,7 @@ class NoteBridgeIntegrationTests(unittest.TestCase):
         )
         self.note_repository = SQLiteNoteRepository(database)
         self.task_repository = SQLiteTaskRepository(database)
+        note_file_gateway = MarkdownNoteFileGateway()
         self.bridge = NoteBridge(
             create_note=CreateNote(
                 self.note_repository,
@@ -42,6 +48,14 @@ class NoteBridgeIntegrationTests(unittest.TestCase):
             archive_note=ArchiveNote(self.note_repository),
             restore_note=RestoreNote(self.note_repository),
             search_notes=SearchNotes(self.note_repository),
+            import_note_file=ImportNoteFile(
+                self.note_repository,
+                note_file_gateway,
+            ),
+            export_note_file=ExportNoteFile(
+                self.note_repository,
+                note_file_gateway,
+            ),
         )
 
     def tearDown(self) -> None:

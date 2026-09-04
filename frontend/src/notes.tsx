@@ -52,6 +52,7 @@ export function NotesPage({
   const [selectedNoteId, setSelectedNoteId] = useState<number | null>(null);
   const [draft, setDraft] = useState<NoteDraft>(emptyDraft);
   const [loading, setLoading] = useState(false);
+  const [transferring, setTransferring] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -124,6 +125,63 @@ export function NotesPage({
     setSearchQuery(value);
     setSelectedNoteId(null);
     setDraft(emptyDraft);
+  }
+
+  async function importMarkdownNote() {
+    if (!bridge) return;
+
+    setTransferring(true);
+    try {
+      const response = await callBridge<{
+        cancelled: boolean;
+        note?: Note;
+      }>(bridge.import_markdown_note);
+      if (!response.ok) {
+        onNotice(response.error.message);
+        return;
+      }
+      if (response.cancelled || !response.note) return;
+
+      setShowArchived(false);
+      setSearchQuery('');
+      storeNote(response.note);
+      onNotice('Nota Markdown importada.');
+    } catch (error) {
+      onNotice(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível importar a nota Markdown.',
+      );
+    } finally {
+      setTransferring(false);
+    }
+  }
+
+  async function exportMarkdownNote() {
+    if (!bridge || selectedNoteId === null) return;
+
+    setTransferring(true);
+    try {
+      const response = await callBridge<{ cancelled: boolean; path?: string }>(
+        bridge.export_markdown_note,
+        selectedNoteId,
+      );
+      if (!response.ok) {
+        onNotice(response.error.message);
+        return;
+      }
+      if (!response.cancelled) {
+        onNotice('Nota Markdown exportada.');
+      }
+    } catch (error) {
+      onNotice(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível exportar a nota Markdown.',
+      );
+    } finally {
+      setTransferring(false);
+    }
   }
 
   async function togglePinned() {
@@ -255,14 +313,24 @@ export function NotesPage({
           <p className="eyebrow">CONTEÚDO EM MARKDOWN</p>
           <h1 id="notes-title">Minhas notas</h1>
         </div>
-        <button
-          className="primary-button"
-          type="button"
-          onClick={startNewNote}
-          disabled={!bridge}
-        >
-          + Nova nota
-        </button>
+        <div className="notes-header-actions">
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={() => void importMarkdownNote()}
+            disabled={!bridge || transferring}
+          >
+            Importar .md
+          </button>
+          <button
+            className="primary-button"
+            type="button"
+            onClick={startNewNote}
+            disabled={!bridge || transferring}
+          >
+            + Nova nota
+          </button>
+        </div>
       </header>
 
       <div className="notes-layout">
@@ -340,6 +408,16 @@ export function NotesPage({
                   : 'Editar nota'}
             </strong>
             <div className="note-editor-actions">
+              {selectedNote && (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() => void exportMarkdownNote()}
+                  disabled={transferring}
+                >
+                  Exportar .md
+                </button>
+              )}
               {selectedNote && !showArchived && (
                 <button
                   className="secondary-button"
