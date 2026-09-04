@@ -17,7 +17,8 @@ weekly planning, subtasks, priorities, planned and actual time, categories,
 work sessions, Markdown notes, note file transfer, and global search across
 tasks and notes. A local dashboard summarizes pending and completed tasks,
 attention states, tracked time, and the active work session. Task descriptions
-preserve Markdown text in local storage.
+preserve Markdown text in local storage. Tasks and notes can also be moved to a
+recoverable trash and restored without losing their persisted data.
 
 The disposable UI prototype remains available under `prototype/taskmy-ui/`.
 
