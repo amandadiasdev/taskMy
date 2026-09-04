@@ -50,6 +50,8 @@ class NoteView:
     content_markdown: str
     category_id: int | None
     task_id: int | None
+    pinned: bool
+    archived: bool
     created_at: str
     updated_at: str
 
@@ -63,6 +65,8 @@ class NoteView:
             content_markdown=note.content_markdown,
             category_id=note.category_id,
             task_id=note.task_id,
+            pinned=note.pinned,
+            archived=note.archived,
             created_at=note.created_at.isoformat(),
             updated_at=note.updated_at.isoformat(),
         )
@@ -74,6 +78,8 @@ class NoteView:
             "contentMarkdown": self.content_markdown,
             "categoryId": self.category_id,
             "taskId": self.task_id,
+            "pinned": self.pinned,
+            "archived": self.archived,
             "createdAt": self.created_at,
             "updatedAt": self.updated_at,
         }
@@ -117,10 +123,10 @@ class ListNotes:
     def __init__(self, note_repository: NoteRepository) -> None:
         self._note_repository = note_repository
 
-    def execute(self) -> list[NoteView]:
+    def execute(self, archived: bool = False) -> list[NoteView]:
         return [
             NoteView.from_note(note)
-            for note in self._note_repository.list_notes()
+            for note in self._note_repository.list_notes(archived=archived)
         ]
 
 
@@ -160,6 +166,48 @@ class UpdateNote:
             task_id=task_id,
         )
         persisted_note = self._note_repository.update(updated_note)
+        if persisted_note is None:
+            raise NoteNotFound()
+        return NoteView.from_note(persisted_note)
+
+
+class ToggleNotePinned:
+    def __init__(self, note_repository: NoteRepository) -> None:
+        self._note_repository = note_repository
+
+    def execute(self, note_id: int) -> NoteView:
+        note = self._note_repository.get(note_id)
+        if note is None:
+            raise NoteNotFound()
+        persisted_note = self._note_repository.update(note.toggle_pinned())
+        if persisted_note is None:
+            raise NoteNotFound()
+        return NoteView.from_note(persisted_note)
+
+
+class ArchiveNote:
+    def __init__(self, note_repository: NoteRepository) -> None:
+        self._note_repository = note_repository
+
+    def execute(self, note_id: int) -> NoteView:
+        note = self._note_repository.get(note_id)
+        if note is None:
+            raise NoteNotFound()
+        persisted_note = self._note_repository.update(note.archive())
+        if persisted_note is None:
+            raise NoteNotFound()
+        return NoteView.from_note(persisted_note)
+
+
+class RestoreNote:
+    def __init__(self, note_repository: NoteRepository) -> None:
+        self._note_repository = note_repository
+
+    def execute(self, note_id: int) -> NoteView:
+        note = self._note_repository.get(note_id)
+        if note is None:
+            raise NoteNotFound()
+        persisted_note = self._note_repository.update(note.restore())
         if persisted_note is None:
             raise NoteNotFound()
         return NoteView.from_note(persisted_note)

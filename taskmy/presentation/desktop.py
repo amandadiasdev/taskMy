@@ -9,7 +9,14 @@ from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMainWindow
 
-from taskmy.application.note_use_cases import CreateNote, ListNotes, UpdateNote
+from taskmy.application.note_use_cases import (
+    ArchiveNote,
+    CreateNote,
+    ListNotes,
+    RestoreNote,
+    ToggleNotePinned,
+    UpdateNote,
+)
 from taskmy.application.task_use_cases import (
     AddSubtask,
     AssignTaskCategory,
@@ -72,6 +79,9 @@ def main(argv: list[str] | None = None) -> int:
         create_note=CreateNote(note_repository, repository, repository),
         list_notes=ListNotes(note_repository),
         update_note=UpdateNote(note_repository, repository, repository),
+        toggle_note_pinned=ToggleNotePinned(note_repository),
+        archive_note=ArchiveNote(note_repository),
+        restore_note=RestoreNote(note_repository),
     )
 
     page = QWebEngineView()

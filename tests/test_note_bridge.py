@@ -3,7 +3,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from taskmy.application.note_use_cases import CreateNote, ListNotes, UpdateNote
+from taskmy.application.note_use_cases import (
+    ArchiveNote,
+    CreateNote,
+    ListNotes,
+    RestoreNote,
+    ToggleNotePinned,
+    UpdateNote,
+)
 from taskmy.infrastructure.sqlite_database import SQLiteDatabase
 from taskmy.infrastructure.sqlite_note_repository import SQLiteNoteRepository
 from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
@@ -30,6 +37,9 @@ class NoteBridgeIntegrationTests(unittest.TestCase):
                 self.task_repository,
                 self.task_repository,
             ),
+            toggle_note_pinned=ToggleNotePinned(self.note_repository),
+            archive_note=ArchiveNote(self.note_repository),
+            restore_note=RestoreNote(self.note_repository),
         )
 
     def tearDown(self) -> None:
@@ -114,6 +124,43 @@ class NoteBridgeIntegrationTests(unittest.TestCase):
         assert persisted is not None
         self.assertEqual(persisted.category_id, category.id)
         self.assertEqual(persisted.task_id, task.id)
+
+    def test_bridge_toggles_a_persisted_note_pinned_state(self) -> None:
+        created = json.loads(
+            self.bridge.create_note("Important", "Review this", "", "")
+        )
+
+        pinned = json.loads(
+            self.bridge.toggle_note_pinned(created["note"]["id"])
+        )
+        persisted = self.note_repository.get(created["note"]["id"])
+
+        self.assertTrue(pinned["ok"])
+        self.assertTrue(pinned["note"]["pinned"])
+        self.assertFalse(pinned["note"]["archived"])
+        self.assertIsNotNone(persisted)
+        assert persisted is not None
+        self.assertTrue(persisted.pinned)
+
+    def test_bridge_archives_and_restores_a_persisted_note(self) -> None:
+        created = json.loads(
+            self.bridge.create_note("Reference", "Keep this", "", "")
+        )
+        note_id = created["note"]["id"]
+
+        archived = json.loads(self.bridge.archive_note(note_id))
+        active_notes = json.loads(self.bridge.list_notes())
+        archived_notes = json.loads(self.bridge.list_archived_notes())
+        restored = json.loads(self.bridge.restore_note(note_id))
+        restored_active_notes = json.loads(self.bridge.list_notes())
+
+        self.assertTrue(archived["ok"])
+        self.assertTrue(archived["note"]["archived"])
+        self.assertEqual(active_notes["notes"], [])
+        self.assertEqual(archived_notes["notes"], [archived["note"]])
+        self.assertTrue(restored["ok"])
+        self.assertFalse(restored["note"]["archived"])
+        self.assertEqual(restored_active_notes["notes"], [restored["note"]])
 
 
 if __name__ == "__main__":
