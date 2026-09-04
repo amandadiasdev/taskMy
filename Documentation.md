@@ -421,6 +421,15 @@ Do not implement automatic database synchronization in the MVP.
 The restore process must clearly state whether it replaces existing data or attempts to merge data. For the first release, prefer replacement only after explicit confirmation and after preserving a recoverable copy of the current database.
 
 Define a backup format that includes a format version and enough metadata to validate compatibility before restoration.
+
+Automatic local backup is enabled by default. When the application starts and
+while it remains open, it checks the last successful automatic backup. If at
+least seven days have passed, it creates a backup in the configured directory.
+The MVP must not install a background service to run while taskMy is closed.
+
+Keep the eight most recent automatic backups. Never remove a manual backup as
+part of automatic retention. A failed backup must preserve the current database,
+the last successful timestamp, and all earlier valid backups.
 </backup_and_transfer_requirements>
 
 <privacy_and_security>
