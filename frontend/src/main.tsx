@@ -11,11 +11,13 @@ import { createRoot } from 'react-dom/client';
 import brandLogo from '../../BrandKit/taskmy.png';
 import {
   callBridge,
+  connectBackupBridge,
   connectBridge,
   connectDashboardBridge,
   connectNoteBridge,
   connectSearchBridge,
   connectTrashBridge,
+  type BackupBridge,
   type Category,
   type Dashboard,
   type DashboardBridge,
@@ -29,6 +31,7 @@ import {
 import { DashboardPage } from './dashboard';
 import { GlobalSearchPage } from './global-search';
 import { NotesPage } from './notes';
+import { SettingsPage } from './settings';
 import { TrashPage } from './trash';
 import './styles.css';
 
@@ -112,8 +115,9 @@ function App() {
   const [noteBridge, setNoteBridge] = useState<NoteBridge | null>(null);
   const [searchBridge, setSearchBridge] = useState<SearchBridge | null>(null);
   const [trashBridge, setTrashBridge] = useState<TrashBridge | null>(null);
+  const [backupBridge, setBackupBridge] = useState<BackupBridge | null>(null);
   const [activeView, setActiveView] = useState<
-    'dashboard' | 'week' | 'notes' | 'trash' | 'search'
+    'dashboard' | 'week' | 'notes' | 'trash' | 'settings' | 'search'
   >('dashboard');
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [dashboardLoading, setDashboardLoading] = useState(false);
@@ -302,6 +306,18 @@ function App() {
           error instanceof Error
             ? error.message
             : 'A ponte da lixeira não está disponível.',
+        );
+      });
+  }, []);
+
+  useEffect(() => {
+    connectBackupBridge()
+      .then(setBackupBridge)
+      .catch((error: unknown) => {
+        setBridgeError(
+          error instanceof Error
+            ? error.message
+            : 'A ponte de backups não está disponível.',
         );
       });
   }, []);
@@ -751,6 +767,14 @@ function App() {
             <span aria-hidden="true">♲</span>
             Lixeira
           </button>
+          <button
+            className={`nav-item ${activeView === 'settings' ? 'active' : ''}`}
+            type="button"
+            onClick={() => setActiveView('settings')}
+          >
+            <span aria-hidden="true">⚙</span>
+            Configurações
+          </button>
         </nav>
         <form
           className="global-search-form"
@@ -948,6 +972,8 @@ function App() {
           loading={trashLoading}
           onRestore={(item) => void handleRestoreTrashItem(item)}
         />
+      ) : activeView === 'settings' ? (
+        <SettingsPage bridge={backupBridge} />
       ) : (
         <section className="page-content">
           <GlobalSearchPage

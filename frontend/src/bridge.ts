@@ -56,7 +56,21 @@ export type TrashItem = {
   trashedAt: string;
 };
 
-type BridgeArgument = string | number;
+export type BackupSettings = {
+  automaticEnabled: boolean;
+  directory: string;
+  lastAutomaticBackupAt: string | null;
+  intervalDays: number;
+  retentionCount: number;
+};
+
+export type BackupFile = {
+  path: string;
+  createdAt: string;
+  kind: 'automatic' | 'manual';
+};
+
+type BridgeArgument = string | number | boolean;
 type RemoteMethod = (
   ...argumentsWithCallback: [...BridgeArgument[], callback: (payload: string) => void]
 ) => void;
@@ -106,6 +120,12 @@ export type TrashBridge = {
   move_note_to_trash: RemoteMethod;
   restore_task_from_trash: RemoteMethod;
   restore_note_from_trash: RemoteMethod;
+};
+
+export type BackupBridge = {
+  get_settings: RemoteMethod;
+  update_settings: RemoteMethod;
+  create_backup_now: RemoteMethod;
 };
 
 type WebChannel = {
@@ -195,6 +215,15 @@ export async function connectTrashBridge(): Promise<TrashBridge> {
   const bridge = channel.objects.taskMyTrashBridge as TrashBridge | undefined;
   if (!bridge) {
     throw new Error('A ponte da lixeira do taskMy não foi registrada.');
+  }
+  return bridge;
+}
+
+export async function connectBackupBridge(): Promise<BackupBridge> {
+  const channel = await connectChannel();
+  const bridge = channel.objects.taskMyBackupBridge as BackupBridge | undefined;
+  if (!bridge) {
+    throw new Error('A ponte de backups do taskMy não foi registrada.');
   }
   return bridge;
 }
