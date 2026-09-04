@@ -20,6 +20,7 @@ from taskmy.domain.backup import (
     BackupSettings,
 )
 from taskmy.infrastructure.sqlite_database import (
+    LATEST_SCHEMA_VERSION,
     SQLiteDatabase,
     default_database_path,
 )
@@ -228,9 +229,14 @@ class TaskMyBackupStore:
                             "The backup database checksum is invalid."
                         )
                     schema_version = self._read_schema_version(database_path)
+                    self._validate_required_tables(
+                        database_path,
+                        schema_version,
+                    )
         except (
             BadZipFile,
             KeyError,
+            OSError,
             TypeError,
             ValueError,
             json.JSONDecodeError,
@@ -248,16 +254,73 @@ class TaskMyBackupStore:
             raise InvalidBackupPackage(
                 "The backup schema metadata does not match its database."
             )
+        if schema_version > LATEST_SCHEMA_VERSION:
+            raise InvalidBackupPackage(
+                "The backup database is newer than this application."
+            )
+        try:
+            return BackupManifest(
+                format_version=manifest_data["format_version"],
+                application_version=manifest_data["application_version"],
+                schema_version=manifest_data["schema_version"],
+                created_at=_parse_datetime(manifest_data["created_at"]),
+                installation_id=manifest_data["installation_id"],
+                kind=BackupKind(manifest_data["kind"]),
+                database_sha256=manifest_data["database_sha256"],
+            )
+        except (KeyError, TypeError, ValueError) as error:
+            raise InvalidBackupPackage(
+                "The backup manifest is invalid."
+            ) from error
 
-        return BackupManifest(
-            format_version=manifest_data["format_version"],
-            application_version=manifest_data["application_version"],
-            schema_version=manifest_data["schema_version"],
-            created_at=_parse_datetime(manifest_data["created_at"]),
-            installation_id=manifest_data["installation_id"],
-            kind=BackupKind(manifest_data["kind"]),
-            database_sha256=manifest_data["database_sha256"],
-        )
+    def restore(self, path: str) -> BackupManifest:
+        try:
+            return self._restore(path)
+        except BackupStoreError:
+            raise
+        except (OSError, sqlite3.Error, BadZipFile) as error:
+            raise BackupStoreError(
+                "The backup database could not be restored."
+            ) from error
+
+    def _restore(self, path: str) -> BackupManifest:
+        manifest = self.validate(path)
+        database_path = self._database.path
+        database_path.parent.mkdir(parents=True, exist_ok=True)
+
+        with tempfile.TemporaryDirectory(
+            prefix=".taskmy-restore-",
+            dir=database_path.parent,
+        ) as temporary_directory:
+            temporary_root = Path(temporary_directory)
+            candidate_path = temporary_root / "candidate.sqlite3"
+            rollback_path = temporary_root / "rollback.sqlite3"
+            with ZipFile(path) as archive:
+                with archive.open(DATABASE_ARCHIVE_NAME) as source:
+                    with candidate_path.open("wb") as destination:
+                        shutil.copyfileobj(source, destination)
+            self._read_schema_version(candidate_path)
+            self._create_database_snapshot(rollback_path)
+            os.replace(candidate_path, database_path)
+            try:
+                self._database.initialize()
+                restored_schema_version = self._read_schema_version(
+                    database_path
+                )
+                if restored_schema_version != LATEST_SCHEMA_VERSION:
+                    raise InvalidBackupPackage(
+                        "The restored database schema is not supported."
+                    )
+                self._validate_required_tables(
+                    database_path,
+                    restored_schema_version,
+                )
+            except Exception:
+                os.replace(rollback_path, database_path)
+                self._database.initialize()
+                raise
+
+        return manifest
 
     def _create_database_snapshot(self, destination: Path) -> None:
         with self._database.connect() as source:
@@ -287,6 +350,32 @@ class TaskMyBackupStore:
                 "SELECT COALESCE(MAX(version), 0) FROM schema_migrations"
             ).fetchone()
         return int(row[0])
+
+    @staticmethod
+    def _validate_required_tables(path: Path, schema_version: int) -> None:
+        required_tables = {
+            "schema_migrations",
+            "tasks",
+            "subtasks",
+        }
+        if schema_version >= 3:
+            required_tables.add("work_sessions")
+        if schema_version >= 4:
+            required_tables.add("categories")
+        if schema_version >= 5:
+            required_tables.add("notes")
+        if schema_version >= 9:
+            required_tables.add("backup_settings")
+
+        with sqlite3.connect(path) as connection:
+            rows = connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            ).fetchall()
+        existing_tables = {row[0] for row in rows}
+        if not required_tables.issubset(existing_tables):
+            raise InvalidBackupPackage(
+                "The backup database is missing required taskMy data."
+            )
 
 
 __all__ = [

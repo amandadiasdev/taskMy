@@ -8,7 +8,12 @@ from taskmy.application.ports import (
     BackupStore,
     BackupStoreError,
 )
-from taskmy.domain.backup import BackupFile, BackupKind, BackupSettings
+from taskmy.domain.backup import (
+    BackupFile,
+    BackupKind,
+    BackupManifest,
+    BackupSettings,
+)
 
 
 AUTOMATIC_BACKUP_INTERVAL = timedelta(days=7)
@@ -17,6 +22,14 @@ AUTOMATIC_BACKUP_RETENTION = 8
 
 class BackupDirectoryRequired(ValueError):
     """Raised when the backup directory is empty."""
+
+
+class RestorationConfirmationRequired(RuntimeError):
+    """Raised when a valid restoration has not been confirmed."""
+
+    def __init__(self, manifest: BackupManifest) -> None:
+        super().__init__("Backup restoration requires explicit confirmation.")
+        self.manifest = manifest
 
 
 class GetBackupSettings:
@@ -71,6 +84,67 @@ class CreateManualBackup:
         )
 
 
+class ValidateBackup:
+    def __init__(self, backup_store: BackupStore) -> None:
+        self._backup_store = backup_store
+
+    def execute(self, path: str) -> BackupManifest:
+        return self._backup_store.validate(path)
+
+
+class RestoreBackup:
+    def __init__(
+        self,
+        settings_repository: BackupSettingsRepository,
+        backup_store: BackupStore,
+    ) -> None:
+        self._settings_repository = settings_repository
+        self._backup_store = backup_store
+
+    def execute(
+        self,
+        path: str,
+        *,
+        confirmed: bool,
+        reference_time: datetime | None = None,
+    ) -> BackupRestorationResult:
+        manifest = self._backup_store.validate(path)
+        if not confirmed:
+            raise RestorationConfirmationRequired(manifest)
+        settings = self._settings_repository.get()
+        recovery_backup = self._backup_store.create(
+            directory=settings.directory,
+            created_at=reference_time or datetime.now(timezone.utc),
+            installation_id=settings.installation_id,
+            kind=BackupKind.RECOVERY,
+        )
+        try:
+            restored_manifest = self._backup_store.restore(path)
+            self._settings_repository.get()
+            self._settings_repository.save(settings)
+        except Exception as error:
+            try:
+                self._backup_store.restore(recovery_backup.path)
+            except BackupStoreError as rollback_error:
+                raise BackupStoreError(
+                    "The restoration failed and the recovery backup "
+                    f"is available at {recovery_backup.path}."
+                ) from rollback_error
+            raise BackupStoreError(
+                "The backup could not be restored."
+            ) from error
+        return BackupRestorationResult(
+            restored_manifest=restored_manifest,
+            recovery_backup=recovery_backup,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class BackupRestorationResult:
+    restored_manifest: BackupManifest
+    recovery_backup: BackupFile
+
+
 @dataclass(frozen=True, slots=True)
 class AutomaticBackupResult:
     created: bool
@@ -120,8 +194,12 @@ class RunAutomaticBackup:
 __all__ = [
     "AutomaticBackupResult",
     "BackupDirectoryRequired",
+    "BackupRestorationResult",
     "CreateManualBackup",
     "GetBackupSettings",
+    "RestorationConfirmationRequired",
+    "RestoreBackup",
     "RunAutomaticBackup",
     "UpdateBackupSettings",
+    "ValidateBackup",
 ]

@@ -41,7 +41,7 @@ class BackupSettingsRepository(Protocol):
 
 
 class BackupStore(Protocol):
-    """Seam for creating and validating versioned backup packages."""
+    """Seam for versioned backup package operations."""
 
     def create(
         self,
@@ -55,6 +55,9 @@ class BackupStore(Protocol):
         ...
 
     def validate(self, path: str) -> BackupManifest:
+        ...
+
+    def restore(self, path: str) -> BackupManifest:
         ...
 
 

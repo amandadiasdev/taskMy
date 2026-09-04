@@ -8,6 +8,7 @@ from enum import Enum
 class BackupKind(str, Enum):
     AUTOMATIC = "automatic"
     MANUAL = "manual"
+    RECOVERY = "recovery"
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,4 +38,3 @@ class BackupManifest:
     installation_id: str
     kind: BackupKind
     database_sha256: str
-
