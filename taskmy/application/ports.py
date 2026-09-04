@@ -45,6 +45,13 @@ class NoteRepository(Protocol):
     def list_notes(self, archived: bool = False) -> list[Note]:
         ...
 
+    def search_notes(
+        self,
+        query: str,
+        archived: bool = False,
+    ) -> list[Note]:
+        ...
+
     def update(self, note: Note) -> Note | None:
         ...
 

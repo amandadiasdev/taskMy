@@ -14,6 +14,7 @@ from taskmy.application.note_use_cases import (
     CreateNote,
     ListNotes,
     RestoreNote,
+    SearchNotes,
     ToggleNotePinned,
     UpdateNote,
 )
@@ -82,6 +83,7 @@ def main(argv: list[str] | None = None) -> int:
         toggle_note_pinned=ToggleNotePinned(note_repository),
         archive_note=ArchiveNote(note_repository),
         restore_note=RestoreNote(note_repository),
+        search_notes=SearchNotes(note_repository),
     )
 
     page = QWebEngineView()

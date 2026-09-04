@@ -11,6 +11,7 @@ from taskmy.application.note_use_cases import (
     NoteCategoryNotFound,
     NoteNotFound,
     RestoreNote,
+    SearchNotes,
     ToggleNotePinned,
     UpdateNote,
 )
@@ -56,6 +57,7 @@ class NoteBridge(QObject):
         toggle_note_pinned: ToggleNotePinned,
         archive_note: ArchiveNote,
         restore_note: RestoreNote,
+        search_notes: SearchNotes,
     ) -> None:
         super().__init__()
         self._create_note = create_note
@@ -64,6 +66,7 @@ class NoteBridge(QObject):
         self._toggle_note_pinned = toggle_note_pinned
         self._archive_note = archive_note
         self._restore_note = restore_note
+        self._search_notes = search_notes
 
     @Slot(result=str)
     def list_notes(self) -> str:
@@ -73,6 +76,14 @@ class NoteBridge(QObject):
     @Slot(result=str)
     def list_archived_notes(self) -> str:
         notes = self._list_notes.execute(archived=True)
+        return _success(notes=[note.to_dict() for note in notes])
+
+    @Slot(str, str, result=str)
+    def search_notes(self, query: str, archived: str) -> str:
+        notes = self._search_notes.execute(
+            query=query,
+            archived=archived == "true",
+        )
         return _success(notes=[note.to_dict() for note in notes])
 
     @Slot(str, str, str, str, result=str)

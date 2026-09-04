@@ -8,6 +8,7 @@ from taskmy.application.note_use_cases import (
     CreateNote,
     ListNotes,
     RestoreNote,
+    SearchNotes,
     ToggleNotePinned,
     UpdateNote,
 )
@@ -40,6 +41,7 @@ class NoteBridgeIntegrationTests(unittest.TestCase):
             toggle_note_pinned=ToggleNotePinned(self.note_repository),
             archive_note=ArchiveNote(self.note_repository),
             restore_note=RestoreNote(self.note_repository),
+            search_notes=SearchNotes(self.note_repository),
         )
 
     def tearDown(self) -> None:
@@ -161,6 +163,53 @@ class NoteBridgeIntegrationTests(unittest.TestCase):
         self.assertTrue(restored["ok"])
         self.assertFalse(restored["note"]["archived"])
         self.assertEqual(restored_active_notes["notes"], [restored["note"]])
+
+    def test_bridge_searches_note_titles_and_markdown_content(self) -> None:
+        architecture_note = json.loads(
+            self.bridge.create_note(
+                "Architecture decisions",
+                "# Layers",
+                "",
+                "",
+            )
+        )["note"]
+        application_note = json.loads(
+            self.bridge.create_note(
+                "Meeting",
+                "Review the Application layer",
+                "",
+                "",
+            )
+        )["note"]
+        self.bridge.create_note("Shopping", "Buy coffee", "", "")
+
+        title_results = json.loads(
+            self.bridge.search_notes("architecture", "")
+        )
+        content_results = json.loads(
+            self.bridge.search_notes("application", "")
+        )
+
+        self.assertTrue(title_results["ok"])
+        self.assertEqual(title_results["notes"], [architecture_note])
+        self.assertTrue(content_results["ok"])
+        self.assertEqual(content_results["notes"], [application_note])
+
+    def test_bridge_search_treats_sql_wildcards_as_regular_text(self) -> None:
+        progress_note = json.loads(
+            self.bridge.create_note(
+                "Progress",
+                "The work is 100% complete",
+                "",
+                "",
+            )
+        )["note"]
+        self.bridge.create_note("Ordinary", "No percentage here", "", "")
+
+        results = json.loads(self.bridge.search_notes("%", ""))
+
+        self.assertTrue(results["ok"])
+        self.assertEqual(results["notes"], [progress_note])
 
 
 if __name__ == "__main__":

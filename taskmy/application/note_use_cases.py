@@ -130,6 +130,21 @@ class ListNotes:
         ]
 
 
+class SearchNotes:
+    def __init__(self, note_repository: NoteRepository) -> None:
+        self._note_repository = note_repository
+
+    def execute(self, query: str, archived: bool = False) -> list[NoteView]:
+        if not query.strip():
+            notes = self._note_repository.list_notes(archived=archived)
+        else:
+            notes = self._note_repository.search_notes(
+                query=query,
+                archived=archived,
+            )
+        return [NoteView.from_note(note) for note in notes]
+
+
 class UpdateNote:
     def __init__(
         self,

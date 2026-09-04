@@ -78,6 +78,34 @@ class SQLiteNoteRepository:
             ).fetchall()
             return [self._row_to_note(row) for row in rows]
 
+    def search_notes(
+        self,
+        query: str,
+        archived: bool = False,
+    ) -> list[Note]:
+        escaped_query = (
+            query.strip()
+            .replace("!", "!!")
+            .replace("%", "!%")
+            .replace("_", "!_")
+        )
+        pattern = f"%{escaped_query}%"
+        with self._database.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT *
+                FROM notes
+                WHERE archived = ?
+                  AND (
+                    title LIKE ? ESCAPE '!' COLLATE NOCASE
+                    OR content_markdown LIKE ? ESCAPE '!' COLLATE NOCASE
+                  )
+                ORDER BY pinned DESC, updated_at DESC, id DESC
+                """,
+                (int(archived), pattern, pattern),
+            ).fetchall()
+            return [self._row_to_note(row) for row in rows]
+
     def update(self, note: Note) -> Note | None:
         if note.updated_at is None:
             raise ValueError("An updated note must have an update timestamp.")
