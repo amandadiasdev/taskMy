@@ -186,6 +186,13 @@ class SQLiteTaskRepository:
             ).fetchall()
             return [self._row_to_task(connection, row) for row in rows]
 
+    def list_dashboard_tasks(self) -> list[Task]:
+        with self._database.connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM tasks ORDER BY id"
+            ).fetchall()
+            return [self._row_to_task(connection, row) for row in rows]
+
     def search_tasks(self, query: str) -> list[Task]:
         escaped_query = (
             query.strip()

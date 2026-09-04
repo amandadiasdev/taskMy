@@ -48,6 +48,13 @@ class TaskSearchRepository(Protocol):
         ...
 
 
+class DashboardRepository(Protocol):
+    """Small seam for reading the tasks shown in the dashboard."""
+
+    def list_dashboard_tasks(self) -> list[Task]:
+        ...
+
+
 class CategoryRepository(Protocol):
     """Small seam used by category use cases to access persisted categories."""
 
