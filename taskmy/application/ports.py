@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date
 from typing import Protocol
 
@@ -7,6 +8,26 @@ from taskmy.domain.category import Category
 from taskmy.domain.note import Note
 from taskmy.domain.task import Task
 from taskmy.domain.work_session import WorkSession
+
+
+@dataclass(frozen=True, slots=True)
+class NoteDocument:
+    title: str
+    content_markdown: str
+
+
+class UnsupportedNoteDocumentVersion(ValueError):
+    """Raised when a portable note uses an unknown taskMy version."""
+
+
+class NoteFileGateway(Protocol):
+    """Seam for transferring a note through a portable document."""
+
+    def read(self, path: str) -> NoteDocument:
+        ...
+
+    def write(self, path: str, document: NoteDocument) -> str:
+        ...
 
 
 class CategoryRepository(Protocol):

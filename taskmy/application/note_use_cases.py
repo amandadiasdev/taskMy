@@ -4,6 +4,8 @@ from dataclasses import dataclass
 
 from taskmy.application.ports import (
     CategoryRepository,
+    NoteDocument,
+    NoteFileGateway,
     NoteRepository,
     TaskRepository,
 )
@@ -143,6 +145,46 @@ class SearchNotes:
                 archived=archived,
             )
         return [NoteView.from_note(note) for note in notes]
+
+
+class ExportNoteFile:
+    def __init__(
+        self,
+        note_repository: NoteRepository,
+        file_gateway: NoteFileGateway,
+    ) -> None:
+        self._note_repository = note_repository
+        self._file_gateway = file_gateway
+
+    def execute(self, note_id: int, path: str) -> str:
+        note = self._note_repository.get(note_id)
+        if note is None:
+            raise NoteNotFound()
+        return self._file_gateway.write(
+            path,
+            NoteDocument(
+                title=note.title,
+                content_markdown=note.content_markdown,
+            ),
+        )
+
+
+class ImportNoteFile:
+    def __init__(
+        self,
+        note_repository: NoteRepository,
+        file_gateway: NoteFileGateway,
+    ) -> None:
+        self._note_repository = note_repository
+        self._file_gateway = file_gateway
+
+    def execute(self, path: str) -> NoteView:
+        document = self._file_gateway.read(path)
+        note = Note.create(
+            title=document.title,
+            content_markdown=document.content_markdown,
+        )
+        return NoteView.from_note(self._note_repository.create(note))
 
 
 class UpdateNote:
