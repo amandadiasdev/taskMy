@@ -8,10 +8,13 @@ from taskmy.application.backup_use_cases import (
     BackupDirectoryRequired,
     CreateManualBackup,
     GetBackupSettings,
+    RestorationConfirmationRequired,
+    RestoreBackup,
     UpdateBackupSettings,
+    ValidateBackup,
 )
 from taskmy.application.ports import BackupStoreError
-from taskmy.domain.backup import BackupSettings
+from taskmy.domain.backup import BackupFile, BackupManifest, BackupSettings
 
 try:
     from PySide6.QtCore import QObject, Slot
@@ -41,6 +44,24 @@ def _settings_payload(settings: BackupSettings) -> dict[str, object]:
     }
 
 
+def _backup_payload(backup: BackupFile) -> dict[str, object]:
+    return {
+        "path": backup.path,
+        "createdAt": backup.created_at.isoformat(),
+        "kind": backup.kind.value,
+    }
+
+
+def _manifest_payload(manifest: BackupManifest) -> dict[str, object]:
+    return {
+        "formatVersion": manifest.format_version,
+        "applicationVersion": manifest.application_version,
+        "schemaVersion": manifest.schema_version,
+        "createdAt": manifest.created_at.isoformat(),
+        "kind": manifest.kind.value,
+    }
+
+
 class BackupBridge(QObject):
     """Small JSON seam for local backup settings."""
 
@@ -49,11 +70,15 @@ class BackupBridge(QObject):
         get_settings: GetBackupSettings,
         update_settings: UpdateBackupSettings,
         create_manual_backup: CreateManualBackup,
+        validate_backup: ValidateBackup,
+        restore_backup: RestoreBackup,
     ) -> None:
         super().__init__()
         self._get_settings = get_settings
         self._update_settings = update_settings
         self._create_manual_backup = create_manual_backup
+        self._validate_backup = validate_backup
+        self._restore_backup = restore_backup
 
     @Slot(result=str)
     def get_settings(self) -> str:
@@ -81,10 +106,76 @@ class BackupBridge(QObject):
         return json.dumps(
             {
                 "ok": True,
-                "backup": {
-                    "path": backup.path,
-                    "createdAt": backup.created_at.isoformat(),
-                    "kind": backup.kind.value,
+                "backup": _backup_payload(backup),
+            },
+            ensure_ascii=False,
+        )
+
+    @Slot(str, result=str)
+    def validate_backup(self, path: str) -> str:
+        try:
+            manifest = self._validate_backup.execute(path)
+        except BackupStoreError:
+            return json.dumps(
+                {
+                    "ok": False,
+                    "error": {
+                        "code": "invalid_backup",
+                        "message": (
+                            "O arquivo selecionado não é um backup "
+                            "compatível e íntegro do taskMy."
+                        ),
+                    },
+                },
+                ensure_ascii=False,
+            )
+        return json.dumps(
+            {"ok": True, "manifest": _manifest_payload(manifest)},
+            ensure_ascii=False,
+        )
+
+    @Slot(str, bool, result=str)
+    def restore_backup(self, path: str, confirmed: bool) -> str:
+        try:
+            restoration = self._restore_backup.execute(
+                path,
+                confirmed=confirmed,
+            )
+        except RestorationConfirmationRequired:
+            return json.dumps(
+                {
+                    "ok": False,
+                    "error": {
+                        "code": "restoration_confirmation_required",
+                        "message": (
+                            "Confirme a substituição dos dados locais "
+                            "antes de restaurar."
+                        ),
+                    },
+                },
+                ensure_ascii=False,
+            )
+        except BackupStoreError:
+            return json.dumps(
+                {
+                    "ok": False,
+                    "error": {
+                        "code": "backup_restoration_failed",
+                        "message": "Não foi possível restaurar o backup.",
+                    },
+                },
+                ensure_ascii=False,
+            )
+        return json.dumps(
+            {
+                "ok": True,
+                "restoration": {
+                    "manifest": _manifest_payload(
+                        restoration.restored_manifest
+                    ),
+                    "recoveryBackup": _backup_payload(
+                        restoration.recovery_backup
+                    ),
                 },
             },
             ensure_ascii=False,

@@ -4,6 +4,8 @@ import {
   callBridge,
   type BackupBridge,
   type BackupFile,
+  type BackupManifest,
+  type BackupRestoration,
   type BackupSettings,
 } from './bridge';
 
@@ -22,6 +24,11 @@ export function SettingsPage({ bridge }: { bridge: BackupBridge | null }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [restorePath, setRestorePath] = useState('');
+  const [validatedManifest, setValidatedManifest] =
+    useState<BackupManifest | null>(null);
+  const [validating, setValidating] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
@@ -116,6 +123,72 @@ export function SettingsPage({ bridge }: { bridge: BackupBridge | null }) {
     }
   }
 
+  async function handleValidateBackup() {
+    if (!bridge || !restorePath.trim()) return;
+
+    setValidating(true);
+    setValidatedManifest(null);
+    setMessage('');
+    try {
+      const response = await callBridge<{ manifest: BackupManifest }>(
+        bridge.validate_backup,
+        restorePath.trim(),
+      );
+      if (!response.ok) {
+        setError(response.error.message);
+        return;
+      }
+      setValidatedManifest(response.manifest);
+      setError('');
+      setMessage('Backup validado. Confira os dados antes de restaurar.');
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : 'Não foi possível validar o backup.',
+      );
+    } finally {
+      setValidating(false);
+    }
+  }
+
+  async function handleRestoreBackup() {
+    if (!bridge || !validatedManifest) return;
+
+    const confirmed = window.confirm(
+      'Esta restauração substituirá os dados locais atuais. O taskMy criará ' +
+        'uma cópia de recuperação antes da troca. Deseja continuar?',
+    );
+    if (!confirmed) return;
+
+    setRestoring(true);
+    setMessage('');
+    try {
+      const response = await callBridge<{
+        restoration: BackupRestoration;
+      }>(bridge.restore_backup, restorePath.trim(), true);
+      if (!response.ok) {
+        setError(response.error.message);
+        return;
+      }
+      setError('');
+      setValidatedManifest(null);
+      setRestorePath('');
+      setMessage(
+        'Backup restaurado. A base anterior foi preservada em ' +
+          response.restoration.recoveryBackup.path,
+      );
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : 'Não foi possível restaurar o backup.',
+      );
+    } finally {
+      setRestoring(false);
+    }
+  }
+
   return (
     <section
       className="page-content settings-page"
@@ -137,7 +210,8 @@ export function SettingsPage({ bridge }: { bridge: BackupBridge | null }) {
         </p>
       ) : (
         <div className="settings-layout">
-          <form className="settings-card" onSubmit={handleSave}>
+          <div className="settings-main">
+            <form className="settings-card" onSubmit={handleSave}>
             <div className="settings-card-heading">
               <div>
                 <p className="eyebrow">BACKUP AUTOMÁTICO</p>
@@ -207,7 +281,86 @@ export function SettingsPage({ bridge }: { bridge: BackupBridge | null }) {
                 {saving ? 'Salvando...' : 'Salvar configurações'}
               </button>
             </div>
-          </form>
+            </form>
+
+            <section
+              className="settings-card restoration-card"
+              aria-labelledby="restoration-title"
+            >
+              <div className="settings-card-heading">
+                <div>
+                  <p className="eyebrow">RESTAURAÇÃO</p>
+                  <h2 id="restoration-title">Substituir a base local</h2>
+                </div>
+                <span className="restoration-warning">Requer confirmação</span>
+              </div>
+
+              <p className="settings-description">
+                Valide um pacote antes de restaurar. A operação não mescla
+                dados: ela preserva uma cópia recuperável da base atual e
+                depois a substitui pelo backup escolhido.
+              </p>
+
+              <label className="backup-directory" htmlFor="restore-path">
+                <span>Arquivo de backup</span>
+                <input
+                  id="restore-path"
+                  value={restorePath}
+                  onChange={(event) => {
+                    setRestorePath(event.target.value);
+                    setValidatedManifest(null);
+                  }}
+                  placeholder="/caminho/arquivo.taskmy-backup"
+                  disabled={!bridge || restoring}
+                />
+              </label>
+
+              {validatedManifest && (
+                <dl className="restoration-preview">
+                  <div>
+                    <dt>Criado em</dt>
+                    <dd>{formatDateTime(validatedManifest.createdAt)}</dd>
+                  </div>
+                  <div>
+                    <dt>Tipo</dt>
+                    <dd>{validatedManifest.kind}</dd>
+                  </div>
+                  <div>
+                    <dt>Versão do app</dt>
+                    <dd>{validatedManifest.applicationVersion}</dd>
+                  </div>
+                  <div>
+                    <dt>Esquema</dt>
+                    <dd>{validatedManifest.schemaVersion}</dd>
+                  </div>
+                </dl>
+              )}
+
+              <div className="settings-actions restoration-actions">
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() => void handleValidateBackup()}
+                  disabled={
+                    !bridge ||
+                    !restorePath.trim() ||
+                    validating ||
+                    restoring
+                  }
+                >
+                  {validating ? 'Validando...' : 'Validar backup'}
+                </button>
+                <button
+                  className="danger-button"
+                  type="button"
+                  onClick={() => void handleRestoreBackup()}
+                  disabled={!bridge || !validatedManifest || restoring}
+                >
+                  {restoring ? 'Restaurando...' : 'Restaurar backup'}
+                </button>
+              </div>
+            </section>
+          </div>
 
           <aside className="backup-guidance" aria-labelledby="backup-help-title">
             <span className="backup-guidance-icon" aria-hidden="true">⌂</span>

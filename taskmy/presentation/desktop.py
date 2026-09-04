@@ -13,8 +13,10 @@ from taskmy import __version__
 from taskmy.application.backup_use_cases import (
     CreateManualBackup,
     GetBackupSettings,
+    RestoreBackup,
     RunAutomaticBackup,
     UpdateBackupSettings,
+    ValidateBackup,
 )
 from taskmy.application.dashboard_use_cases import GetDashboard
 from taskmy.application.note_use_cases import (
@@ -159,6 +161,11 @@ def main(argv: list[str] | None = None) -> int:
         get_settings=GetBackupSettings(backup_settings_repository),
         update_settings=UpdateBackupSettings(backup_settings_repository),
         create_manual_backup=CreateManualBackup(
+            backup_settings_repository,
+            backup_store,
+        ),
+        validate_backup=ValidateBackup(backup_store),
+        restore_backup=RestoreBackup(
             backup_settings_repository,
             backup_store,
         ),

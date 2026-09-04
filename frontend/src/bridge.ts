@@ -67,7 +67,20 @@ export type BackupSettings = {
 export type BackupFile = {
   path: string;
   createdAt: string;
-  kind: 'automatic' | 'manual';
+  kind: 'automatic' | 'manual' | 'recovery';
+};
+
+export type BackupManifest = {
+  formatVersion: number;
+  applicationVersion: string;
+  schemaVersion: number;
+  createdAt: string;
+  kind: 'automatic' | 'manual' | 'recovery';
+};
+
+export type BackupRestoration = {
+  manifest: BackupManifest;
+  recoveryBackup: BackupFile;
 };
 
 type BridgeArgument = string | number | boolean;
@@ -126,6 +139,8 @@ export type BackupBridge = {
   get_settings: RemoteMethod;
   update_settings: RemoteMethod;
   create_backup_now: RemoteMethod;
+  validate_backup: RemoteMethod;
+  restore_backup: RemoteMethod;
 };
 
 type WebChannel = {
