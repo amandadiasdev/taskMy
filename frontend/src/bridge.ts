@@ -54,6 +54,7 @@ export type TaskBridge = {
 export type NoteBridge = {
   list_notes: RemoteMethod;
   list_archived_notes: RemoteMethod;
+  search_notes: RemoteMethod;
   create_note: RemoteMethod;
   update_note: RemoteMethod;
   toggle_note_pinned: RemoteMethod;

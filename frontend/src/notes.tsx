@@ -53,15 +53,22 @@ export function NotesPage({
   const [draft, setDraft] = useState<NoteDraft>(emptyDraft);
   const [loading, setLoading] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const loadNotes = useCallback(async () => {
     if (!bridge) return;
 
     setLoading(true);
     try {
-      const response = await callBridge<{ notes: Note[] }>(
-        showArchived ? bridge.list_archived_notes : bridge.list_notes,
-      );
+      const response = searchQuery.trim()
+        ? await callBridge<{ notes: Note[] }>(
+            bridge.search_notes,
+            searchQuery,
+            showArchived ? 'true' : '',
+          )
+        : await callBridge<{ notes: Note[] }>(
+            showArchived ? bridge.list_archived_notes : bridge.list_notes,
+          );
       if (!response.ok) {
         onError(response.error.message);
         return;
@@ -77,7 +84,7 @@ export function NotesPage({
     } finally {
       setLoading(false);
     }
-  }, [bridge, onError, showArchived]);
+  }, [bridge, onError, searchQuery, showArchived]);
 
   useEffect(() => {
     void loadNotes();
@@ -90,6 +97,7 @@ export function NotesPage({
 
   function startNewNote() {
     setShowArchived(false);
+    setSearchQuery('');
     setSelectedNoteId(null);
     setDraft(emptyDraft);
   }
@@ -108,6 +116,12 @@ export function NotesPage({
 
   function showNoteList(archived: boolean) {
     setShowArchived(archived);
+    setSelectedNoteId(null);
+    setDraft(emptyDraft);
+  }
+
+  function changeSearchQuery(value: string) {
+    setSearchQuery(value);
     setSelectedNoteId(null);
     setDraft(emptyDraft);
   }
@@ -257,6 +271,18 @@ export function NotesPage({
             <strong>{showArchived ? 'Arquivadas' : 'Ativas'}</strong>
             <span>{loading ? 'Carregando...' : notes.length}</span>
           </div>
+          <label className="sr-only" htmlFor="note-search">
+            Pesquisar notas
+          </label>
+          <input
+            className="note-search"
+            id="note-search"
+            type="search"
+            value={searchQuery}
+            onChange={(event) => changeSearchQuery(event.target.value)}
+            placeholder="Pesquisar notas"
+            disabled={!bridge}
+          />
           <div className="note-list-tabs" aria-label="Filtrar notas">
             <button
               type="button"
@@ -277,9 +303,11 @@ export function NotesPage({
           </div>
           {notes.length === 0 && !loading ? (
             <p className="empty-state">
-              {showArchived
-                ? 'Nenhuma nota arquivada.'
-                : 'Crie sua primeira nota em Markdown.'}
+              {searchQuery.trim()
+                ? 'Nenhuma nota encontrada.'
+                : showArchived
+                  ? 'Nenhuma nota arquivada.'
+                  : 'Crie sua primeira nota em Markdown.'}
             </p>
           ) : (
             notes.map((note) => (
