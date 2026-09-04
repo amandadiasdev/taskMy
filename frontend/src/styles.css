@@ -815,6 +815,32 @@ h2 {
   font-size: 12px;
 }
 
+.note-list-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin-bottom: 10px;
+  padding: 4px;
+  border-radius: 9px;
+  background: #eadfce;
+}
+
+.note-list-tabs button {
+  padding: 7px 5px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.note-list-tabs button.is-active {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 1px 4px rgb(36 59 83 / 10%);
+}
+
 .note-list-item {
   display: grid;
   width: 100%;
@@ -840,7 +866,7 @@ h2 {
 }
 
 .note-list-item strong,
-.note-list-item span {
+.note-list-item > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -850,9 +876,27 @@ h2 {
   font-size: 13px;
 }
 
-.note-list-item span {
+.note-list-item > span:not(.note-list-title) {
   color: var(--muted);
   font-size: 11px;
+}
+
+.note-list-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+}
+
+.note-list-title small {
+  flex: 0 0 auto;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: var(--blue);
+  color: var(--ink);
+  font-size: 9px;
+  font-weight: 800;
 }
 
 .note-editor {
@@ -860,6 +904,13 @@ h2 {
   gap: 16px;
   align-content: start;
   padding: 20px;
+}
+
+.note-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .note-reference-fields,

@@ -52,13 +52,16 @@ export function NotesPage({
   const [selectedNoteId, setSelectedNoteId] = useState<number | null>(null);
   const [draft, setDraft] = useState<NoteDraft>(emptyDraft);
   const [loading, setLoading] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
 
   const loadNotes = useCallback(async () => {
     if (!bridge) return;
 
     setLoading(true);
     try {
-      const response = await callBridge<{ notes: Note[] }>(bridge.list_notes);
+      const response = await callBridge<{ notes: Note[] }>(
+        showArchived ? bridge.list_archived_notes : bridge.list_notes,
+      );
       if (!response.ok) {
         onError(response.error.message);
         return;
@@ -74,7 +77,7 @@ export function NotesPage({
     } finally {
       setLoading(false);
     }
-  }, [bridge, onError]);
+  }, [bridge, onError, showArchived]);
 
   useEffect(() => {
     void loadNotes();
@@ -86,17 +89,102 @@ export function NotesPage({
   }
 
   function startNewNote() {
+    setShowArchived(false);
     setSelectedNoteId(null);
     setDraft(emptyDraft);
   }
 
   function storeNote(note: Note) {
-    setNotes((current) => [
-      note,
-      ...current.filter((item) => item.id !== note.id),
-    ]);
+    setNotes((current) =>
+      [note, ...current.filter((item) => item.id !== note.id)].sort(
+        (first, second) =>
+          Number(second.pinned) - Number(first.pinned) ||
+          second.updatedAt.localeCompare(first.updatedAt),
+      ),
+    );
     setSelectedNoteId(note.id);
     setDraft(draftFromNote(note));
+  }
+
+  function showNoteList(archived: boolean) {
+    setShowArchived(archived);
+    setSelectedNoteId(null);
+    setDraft(emptyDraft);
+  }
+
+  async function togglePinned() {
+    if (!bridge || selectedNoteId === null) return;
+
+    try {
+      const response = await callBridge<{ note: Note }>(
+        bridge.toggle_note_pinned,
+        selectedNoteId,
+      );
+      if (!response.ok) {
+        onNotice(response.error.message);
+        return;
+      }
+      storeNote(response.note);
+      onNotice(response.note.pinned ? 'Nota fixada.' : 'Nota desafixada.');
+    } catch (error) {
+      onNotice(
+        error instanceof Error ? error.message : 'Não foi possível fixar a nota.',
+      );
+    }
+  }
+
+  async function archiveNote() {
+    if (!bridge || selectedNoteId === null) return;
+
+    try {
+      const response = await callBridge<{ note: Note }>(
+        bridge.archive_note,
+        selectedNoteId,
+      );
+      if (!response.ok) {
+        onNotice(response.error.message);
+        return;
+      }
+      setNotes((current) =>
+        current.filter((note) => note.id !== selectedNoteId),
+      );
+      setSelectedNoteId(null);
+      setDraft(emptyDraft);
+      onNotice('Nota arquivada.');
+    } catch (error) {
+      onNotice(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível arquivar a nota.',
+      );
+    }
+  }
+
+  async function restoreNote() {
+    if (!bridge || selectedNoteId === null) return;
+
+    try {
+      const response = await callBridge<{ note: Note }>(
+        bridge.restore_note,
+        selectedNoteId,
+      );
+      if (!response.ok) {
+        onNotice(response.error.message);
+        return;
+      }
+      setNotes((current) =>
+        current.filter((note) => note.id !== selectedNoteId),
+      );
+      setSelectedNoteId(null);
+      setDraft(emptyDraft);
+      onNotice('Nota restaurada.');
+    } catch (error) {
+      onNotice(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível restaurar a nota.',
+      );
+    }
   }
 
   async function saveNote(event: FormEvent<HTMLFormElement>) {
@@ -144,6 +232,7 @@ export function NotesPage({
     !categories.some((category) => category.id === draft.categoryId);
   const selectedTaskIsUnavailable =
     draft.taskId !== null && !tasks.some((task) => task.id === draft.taskId);
+  const selectedNote = notes.find((note) => note.id === selectedNoteId);
 
   return (
     <section className="notes-page" aria-labelledby="notes-title">
@@ -165,11 +254,33 @@ export function NotesPage({
       <div className="notes-layout">
         <aside className="note-list" aria-label="Notas salvas">
           <div className="note-list-heading">
-            <strong>Notas</strong>
+            <strong>{showArchived ? 'Arquivadas' : 'Ativas'}</strong>
             <span>{loading ? 'Carregando...' : notes.length}</span>
           </div>
+          <div className="note-list-tabs" aria-label="Filtrar notas">
+            <button
+              type="button"
+              className={!showArchived ? 'is-active' : ''}
+              aria-pressed={!showArchived}
+              onClick={() => showNoteList(false)}
+            >
+              Ativas
+            </button>
+            <button
+              type="button"
+              className={showArchived ? 'is-active' : ''}
+              aria-pressed={showArchived}
+              onClick={() => showNoteList(true)}
+            >
+              Arquivadas
+            </button>
+          </div>
           {notes.length === 0 && !loading ? (
-            <p className="empty-state">Crie sua primeira nota em Markdown.</p>
+            <p className="empty-state">
+              {showArchived
+                ? 'Nenhuma nota arquivada.'
+                : 'Crie sua primeira nota em Markdown.'}
+            </p>
           ) : (
             notes.map((note) => (
               <button
@@ -179,7 +290,10 @@ export function NotesPage({
                 onClick={() => selectNote(note)}
                 aria-pressed={selectedNoteId === note.id}
               >
-                <strong>{note.title}</strong>
+                <span className="note-list-title">
+                  <strong>{note.title}</strong>
+                  {note.pinned && <small>Fixada</small>}
+                </span>
                 <span>{note.contentMarkdown || 'Nota sem conteúdo'}</span>
               </button>
             ))
@@ -188,10 +302,53 @@ export function NotesPage({
 
         <form className="note-editor" onSubmit={saveNote}>
           <div className="note-editor-toolbar">
-            <strong>{selectedNoteId === null ? 'Nova nota' : 'Editar nota'}</strong>
-            <button className="primary-button" type="submit" disabled={!bridge}>
-              Salvar
-            </button>
+            <strong>
+              {showArchived
+                ? selectedNote
+                  ? 'Nota arquivada'
+                  : 'Selecione uma nota arquivada'
+                : selectedNoteId === null
+                  ? 'Nova nota'
+                  : 'Editar nota'}
+            </strong>
+            <div className="note-editor-actions">
+              {selectedNote && !showArchived && (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() => void togglePinned()}
+                >
+                  {selectedNote.pinned ? 'Desafixar' : 'Fixar'}
+                </button>
+              )}
+              {selectedNote && !showArchived && (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() => void archiveNote()}
+                >
+                  Arquivar
+                </button>
+              )}
+              {selectedNote && showArchived && (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() => void restoreNote()}
+                >
+                  Restaurar
+                </button>
+              )}
+              {!showArchived && (
+                <button
+                  className="primary-button"
+                  type="submit"
+                  disabled={!bridge}
+                >
+                  Salvar
+                </button>
+              )}
+            </div>
           </div>
 
           <label className="note-field" htmlFor="note-title">
@@ -203,7 +360,7 @@ export function NotesPage({
                 setDraft((current) => ({ ...current, title: event.target.value }))
               }
               placeholder="Título da nota"
-              disabled={!bridge}
+              disabled={!bridge || showArchived}
             />
           </label>
 
@@ -213,6 +370,7 @@ export function NotesPage({
               <select
                 id="note-category"
                 value={draft.categoryId ?? ''}
+                disabled={!bridge || showArchived}
                 onChange={(event) =>
                   setDraft((current) => ({
                     ...current,
@@ -241,6 +399,7 @@ export function NotesPage({
               <select
                 id="note-task"
                 value={draft.taskId ?? ''}
+                disabled={!bridge || showArchived}
                 onChange={(event) =>
                   setDraft((current) => ({
                     ...current,
@@ -278,7 +437,7 @@ export function NotesPage({
                   }))
                 }
                 placeholder="# Título&#10;&#10;Escreva sua nota aqui."
-                disabled={!bridge}
+                disabled={!bridge || showArchived}
               />
             </label>
 
