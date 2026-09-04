@@ -22,6 +22,9 @@ recoverable trash and restored without losing their persisted data.
 Versioned local backups can be created manually, and an automatic backup check
 runs at launch and while the application remains open. Automatic retention
 keeps the eight most recent weekly copies without removing manual backups.
+The Backups settings screen validates a selected package before restoration,
+requires explicit replacement confirmation, preserves the current database in
+a recovery backup, and rejects corrupted, incomplete, or newer packages.
 
 The disposable UI prototype remains available under `prototype/taskmy-ui/`.
 
