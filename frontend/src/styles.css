@@ -618,6 +618,66 @@ h2 {
   margin-bottom: 0;
 }
 
+.task-detail-form {
+  display: grid;
+  gap: 11px;
+  margin-top: 18px;
+}
+
+.detail-field {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.detail-field input,
+.detail-field select,
+.detail-field textarea {
+  width: 100%;
+  padding: 10px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+}
+
+.detail-field textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.detail-field small {
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.detail-field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.planned-time-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px;
+  align-items: center;
+}
+
+.planned-time-input span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.task-detail-form .secondary-button {
+  justify-self: start;
+}
+
 .detail-controls {
   display: grid;
   gap: 11px;

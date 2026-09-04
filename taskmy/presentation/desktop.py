@@ -40,6 +40,7 @@ from taskmy.application.task_use_cases import (
     ToggleTaskCompletion,
     ToggleSubtask,
     UpdateCategory,
+    UpdateTaskDetails,
 )
 from taskmy.infrastructure.sqlite_database import (
     SQLiteDatabase,
@@ -91,6 +92,7 @@ def main(argv: list[str] | None = None) -> int:
         add_subtask=AddSubtask(repository),
         toggle_subtask=ToggleSubtask(repository),
         toggle_task_completion=ToggleTaskCompletion(repository),
+        update_task_details=UpdateTaskDetails(repository),
     )
     note_bridge = NoteBridge(
         create_note=CreateNote(note_repository, repository, repository),

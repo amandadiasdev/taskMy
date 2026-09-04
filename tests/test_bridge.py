@@ -19,6 +19,7 @@ from taskmy.application.task_use_cases import (
     ToggleSubtask,
     ToggleTaskCompletion,
     UpdateCategory,
+    UpdateTaskDetails,
 )
 from taskmy.infrastructure.sqlite_database import SQLiteDatabase
 from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
@@ -41,6 +42,7 @@ def build_bridge(repository: SQLiteTaskRepository) -> TaskBridge:
         add_subtask=AddSubtask(repository),
         toggle_subtask=ToggleSubtask(repository),
         toggle_task_completion=ToggleTaskCompletion(repository),
+        update_task_details=UpdateTaskDetails(repository),
     )
 
 
@@ -61,6 +63,31 @@ class TaskBridgeIntegrationTests(unittest.TestCase):
 
         self.assertTrue(response["ok"])
         self.assertEqual(response["task"]["status"], "completed")
+
+    def test_bridge_updates_task_details_and_returns_json(self) -> None:
+        task = self.repository.create("Draft task")
+
+        response = json.loads(
+            self.bridge.update_task_details(
+                task.id,
+                "Final task",
+                "Description with **Markdown**.",
+                "medium",
+                "45",
+            )
+        )
+        restored = self.repository.get(task.id)
+
+        self.assertTrue(response["ok"])
+        self.assertEqual(response["task"]["title"], "Final task")
+        self.assertEqual(
+            response["task"]["description"],
+            "Description with **Markdown**.",
+        )
+        self.assertEqual(response["task"]["priority"], "medium")
+        self.assertEqual(response["task"]["plannedTimeMinutes"], 45)
+        self.assertIsNotNone(restored)
+        self.assertEqual(restored.title, "Final task")
 
     def test_bridge_explains_completion_blocked_by_open_subtask(self) -> None:
         task = self.repository.create("Finish task")

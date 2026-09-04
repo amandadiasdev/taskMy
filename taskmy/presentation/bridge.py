@@ -22,12 +22,15 @@ from taskmy.application.task_use_cases import (
     ToggleSubtask,
     ToggleTaskCompletion,
     UpdateCategory,
+    UpdateTaskDetails,
 )
 from taskmy.domain.task import (
     EmptySubtaskTitle,
     EmptyTaskTitle,
+    InvalidPlannedTime,
     SubtaskNotFound,
     TaskCompletionBlocked,
+    TaskPriority,
     TaskStartBlocked,
 )
 from taskmy.domain.category import (
@@ -87,6 +90,7 @@ class TaskBridge(QObject):
         add_subtask: AddSubtask,
         toggle_subtask: ToggleSubtask,
         toggle_task_completion: ToggleTaskCompletion,
+        update_task_details: UpdateTaskDetails,
     ) -> None:
         super().__init__()
         self._create_task = create_task
@@ -103,6 +107,7 @@ class TaskBridge(QObject):
         self._add_subtask = add_subtask
         self._toggle_subtask = toggle_subtask
         self._toggle_task_completion = toggle_task_completion
+        self._update_task_details = update_task_details
 
     @Slot(str, result=str)
     def list_week_tasks(self, week_start: str) -> str:
@@ -125,6 +130,49 @@ class TaskBridge(QObject):
             return _failure(
                 "task_title_required",
                 "Informe um título para criar a tarefa.",
+            )
+
+    @Slot(int, str, str, str, str, result=str)
+    def update_task_details(
+        self,
+        task_id: int,
+        title: str,
+        description: str,
+        priority: str,
+        planned_time_minutes: str,
+    ) -> str:
+        try:
+            parsed_priority = TaskPriority(priority) if priority else None
+            parsed_planned_time = (
+                int(planned_time_minutes) if planned_time_minutes else None
+            )
+            task = self._update_task_details.execute(
+                task_id,
+                title,
+                description,
+                parsed_priority,
+                parsed_planned_time,
+            )
+            return _success(task=task.to_dict())
+        except EmptyTaskTitle:
+            return _failure(
+                "task_title_required",
+                "Informe um título para manter a tarefa.",
+            )
+        except InvalidPlannedTime:
+            return _failure(
+                "invalid_planned_time",
+                "O tempo planejado deve ser maior que zero.",
+            )
+        except ValueError:
+            return _failure(
+                "invalid_task_details",
+                "A prioridade ou o tempo planejado é inválido.",
+            )
+        except TaskNotFound:
+            return _failure(
+                "task_not_found",
+                "A tarefa não foi encontrada.",
             )
 
     @Slot(result=str)

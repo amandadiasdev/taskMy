@@ -25,6 +25,7 @@ import { NotesPage } from './notes';
 import './styles.css';
 
 type TaskStatus = 'not_started' | 'in_progress' | 'completed';
+type TaskPriority = 'low' | 'medium' | 'high';
 
 type Subtask = {
   id: number;
@@ -35,6 +36,9 @@ type Subtask = {
 type Task = {
   id: number;
   title: string;
+  description: string | null;
+  priority: TaskPriority | null;
+  plannedTimeMinutes: number | null;
   status: TaskStatus;
   plannedDate: string | null;
   dueDate: string | null;
@@ -357,6 +361,32 @@ function App() {
         ? 'Tarefa concluída.'
         : 'Tarefa reaberta.',
     );
+  }
+
+  async function handleUpdateTaskDetails(
+    taskId: number,
+    updatedTitle: string,
+    description: string,
+    priority: TaskPriority | null,
+    plannedTimeMinutes: number | null,
+  ) {
+    if (!bridge) return;
+
+    const response = await callBridge<{ task: Task }>(
+      bridge.update_task_details,
+      taskId,
+      updatedTitle,
+      description,
+      priority ?? '',
+      plannedTimeMinutes === null ? '' : String(plannedTimeMinutes),
+    );
+    if (!response.ok) {
+      setNotice(response.error.message);
+      return;
+    }
+
+    replaceTask(response.task);
+    setNotice('Detalhes da tarefa salvos.');
   }
 
   async function handlePlanTask(taskId: number, plannedDate: string | null) {
@@ -706,6 +736,7 @@ function App() {
             onDueDate={handleSetDueDate}
             onAddSubtask={handleAddSubtask}
             onToggleSubtask={handleToggleSubtask}
+            onUpdateDetails={handleUpdateTaskDetails}
             categories={categories}
             onCategory={handleAssignTaskCategory}
             activeTaskId={activeTaskId}
@@ -879,6 +910,7 @@ function TaskDetails({
   onCategory,
   onAddSubtask,
   onToggleSubtask,
+  onUpdateDetails,
   activeTaskId,
   onStartWorkSession,
   onStopWorkSession,
@@ -893,6 +925,13 @@ function TaskDetails({
   onCategory: (taskId: number, categoryId: number | null) => void;
   onAddSubtask: (event: FormEvent<HTMLFormElement>) => void;
   onToggleSubtask: (taskId: number, subtaskId: number) => void;
+  onUpdateDetails: (
+    taskId: number,
+    title: string,
+    description: string,
+    priority: TaskPriority | null,
+    plannedTimeMinutes: number | null,
+  ) => void;
   activeTaskId: number | null;
   onStartWorkSession: (taskId: number) => void;
   onStopWorkSession: (taskId: number) => void;
@@ -900,12 +939,105 @@ function TaskDetails({
   const sessionIsActive = task.activeWorkSessionId !== null;
   const anotherSessionIsActive =
     activeTaskId !== null && activeTaskId !== task.id;
+  const [detailTitle, setDetailTitle] = useState(task.title);
+  const [description, setDescription] = useState(task.description ?? '');
+  const [priority, setPriority] = useState<TaskPriority | ''>(
+    task.priority ?? '',
+  );
+  const [plannedTime, setPlannedTime] = useState(
+    task.plannedTimeMinutes === null ? '' : String(task.plannedTimeMinutes),
+  );
+
+  useEffect(() => {
+    setDetailTitle(task.title);
+    setDescription(task.description ?? '');
+    setPriority(task.priority ?? '');
+    setPlannedTime(
+      task.plannedTimeMinutes === null
+        ? ''
+        : String(task.plannedTimeMinutes),
+    );
+  }, [
+    task.id,
+    task.title,
+    task.description,
+    task.priority,
+    task.plannedTimeMinutes,
+  ]);
+
+  function handleDetailsSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    onUpdateDetails(
+      task.id,
+      detailTitle,
+      description,
+      priority || null,
+      plannedTime ? Number(plannedTime) : null,
+    );
+  }
 
   return (
     <section className="task-details" aria-labelledby="selected-task-title">
       <div className="detail-heading">
         <p className="eyebrow">TAREFA SELECIONADA</p>
         <h2 id="selected-task-title">{task.title}</h2>
+        <form className="task-detail-form" onSubmit={handleDetailsSubmit}>
+          <label className="detail-field" htmlFor="task-title">
+            <span>Título</span>
+            <input
+              id="task-title"
+              required
+              value={detailTitle}
+              onChange={(event) => setDetailTitle(event.target.value)}
+            />
+          </label>
+          <label className="detail-field" htmlFor="task-description">
+            <span>Descrição</span>
+            <textarea
+              id="task-description"
+              rows={5}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="Adicione contexto, links ou uma lista em Markdown"
+            />
+            <small>A descrição aceita formatação Markdown.</small>
+          </label>
+          <div className="detail-field-row">
+            <label className="detail-field" htmlFor="task-priority">
+              <span>Prioridade</span>
+              <select
+                id="task-priority"
+                value={priority}
+                onChange={(event) =>
+                  setPriority(event.target.value as TaskPriority | '')
+                }
+              >
+                <option value="">Sem prioridade</option>
+                <option value="low">Baixa</option>
+                <option value="medium">Média</option>
+                <option value="high">Alta</option>
+              </select>
+            </label>
+            <label className="detail-field" htmlFor="task-planned-time">
+              <span>Tempo planejado</span>
+              <div className="planned-time-input">
+                <input
+                  id="task-planned-time"
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={plannedTime}
+                  onChange={(event) => setPlannedTime(event.target.value)}
+                  placeholder="60"
+                />
+                <span>min</span>
+              </div>
+            </label>
+          </div>
+          <button className="secondary-button" type="submit">
+            Salvar detalhes
+          </button>
+        </form>
       </div>
 
       <div className="detail-controls">

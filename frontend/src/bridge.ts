@@ -44,6 +44,7 @@ export type TaskBridge = {
   list_week_tasks: RemoteMethod;
   list_categories: RemoteMethod;
   create_task: RemoteMethod;
+  update_task_details: RemoteMethod;
   create_category: RemoteMethod;
   update_category: RemoteMethod;
   archive_category: RemoteMethod;
