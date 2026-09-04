@@ -20,6 +20,11 @@ from taskmy.application.note_use_cases import (
     ToggleNotePinned,
     UpdateNote,
 )
+from taskmy.application.search_use_cases import (
+    GlobalSearch,
+    NoteSearchSource,
+    TaskSearchSource,
+)
 from taskmy.application.task_use_cases import (
     AddSubtask,
     AssignTaskCategory,
@@ -47,6 +52,7 @@ from taskmy.infrastructure.sqlite_note_repository import SQLiteNoteRepository
 from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
 from taskmy.presentation.bridge import TaskBridge
 from taskmy.presentation.note_bridge import NoteBridge
+from taskmy.presentation.search_bridge import SearchBridge
 
 
 def project_root() -> Path:
@@ -98,11 +104,20 @@ def main(argv: list[str] | None = None) -> int:
         export_note_file=ExportNoteFile(note_repository, note_file_gateway),
         dialog_parent=window,
     )
+    search_bridge = SearchBridge(
+        GlobalSearch(
+            (
+                TaskSearchSource(repository),
+                NoteSearchSource(note_repository),
+            )
+        )
+    )
 
     page = QWebEngineView()
     channel = QWebChannel(page.page())
     channel.registerObject("taskMyBridge", bridge)
     channel.registerObject("taskMyNoteBridge", note_bridge)
+    channel.registerObject("taskMySearchBridge", search_bridge)
     page.page().setWebChannel(channel)
 
     index_path = frontend_index_path()

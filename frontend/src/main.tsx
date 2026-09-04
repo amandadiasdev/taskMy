@@ -13,10 +13,14 @@ import {
   callBridge,
   connectBridge,
   connectNoteBridge,
+  connectSearchBridge,
   type Category,
   type NoteBridge,
+  type SearchBridge,
+  type SearchResult,
   type TaskBridge,
 } from './bridge';
+import { GlobalSearchPage } from './global-search';
 import { NotesPage } from './notes';
 import './styles.css';
 
@@ -92,7 +96,12 @@ function formatDuration(totalSeconds: number): string {
 function App() {
   const [bridge, setBridge] = useState<TaskBridge | null>(null);
   const [noteBridge, setNoteBridge] = useState<NoteBridge | null>(null);
-  const [activeView, setActiveView] = useState<'week' | 'notes'>('week');
+  const [searchBridge, setSearchBridge] = useState<SearchBridge | null>(null);
+  const [activeView, setActiveView] = useState<'week' | 'notes' | 'search'>('week');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [submittedSearch, setSubmittedSearch] = useState('');
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
   const [title, setTitle] = useState('');
@@ -185,6 +194,18 @@ function App() {
           error instanceof Error
             ? error.message
             : 'A ponte de notas não está disponível.',
+        );
+      });
+  }, []);
+
+  useEffect(() => {
+    connectSearchBridge()
+      .then(setSearchBridge)
+      .catch((error: unknown) => {
+        setBridgeError(
+          error instanceof Error
+            ? error.message
+            : 'A ponte de busca não está disponível.',
         );
       });
   }, []);
@@ -446,6 +467,40 @@ function App() {
     setNotice('Sessão de trabalho encerrada.');
   }
 
+  async function handleGlobalSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const normalizedQuery = searchQuery.trim();
+    if (!searchBridge || !normalizedQuery) {
+      setNotice('Informe um termo para buscar tarefas e notas.');
+      return;
+    }
+
+    setSearchLoading(true);
+    setActiveView('search');
+    try {
+      const response = await callBridge<{ results: SearchResult[] }>(
+        searchBridge.search,
+        normalizedQuery,
+      );
+      if (!response.ok) {
+        setBridgeError(response.error.message);
+        return;
+      }
+
+      setSubmittedSearch(normalizedQuery);
+      setSearchResults(response.results);
+      setBridgeError('');
+    } catch (error) {
+      setBridgeError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível realizar a busca.',
+      );
+    } finally {
+      setSearchLoading(false);
+    }
+  }
+
   async function handleDrop(
     event: DragEvent<HTMLElement>,
     plannedDate: string | null,
@@ -494,6 +549,26 @@ function App() {
             Backlog
           </button>
         </nav>
+        <form
+          className="global-search-form"
+          role="search"
+          onSubmit={handleGlobalSearch}
+        >
+          <label htmlFor="global-search">Busca global</label>
+          <div>
+            <input
+              id="global-search"
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Tarefas e notas"
+              disabled={!searchBridge}
+            />
+            <button type="submit" disabled={!searchBridge}>
+              Buscar
+            </button>
+          </div>
+        </form>
         <CategoryManager
           categories={categories}
           onCreate={handleCreateCategory}
@@ -639,7 +714,7 @@ function App() {
           />
         )}
       </section>
-      ) : (
+      ) : activeView === 'notes' ? (
         <section className="page-content">
           <NotesPage
             bridge={noteBridge}
@@ -651,6 +726,20 @@ function App() {
           {bridgeError && (
             <div className="bridge-error notes-bridge-error" role="alert">
               <strong>Não foi possível acessar as notas.</strong>
+              <span>{bridgeError}</span>
+            </div>
+          )}
+        </section>
+      ) : (
+        <section className="page-content">
+          <GlobalSearchPage
+            query={submittedSearch || searchQuery.trim()}
+            results={searchResults}
+            loading={searchLoading}
+          />
+          {bridgeError && (
+            <div className="bridge-error search-bridge-error" role="alert">
+              <strong>Não foi possível realizar a busca.</strong>
               <span>{bridgeError}</span>
             </div>
           )}

@@ -29,6 +29,12 @@ export type Note = {
   updatedAt: string;
 };
 
+export type SearchResult = {
+  kind: 'task' | 'note';
+  id: number;
+  title: string;
+};
+
 type BridgeArgument = string | number;
 type RemoteMethod = (
   ...argumentsWithCallback: [...BridgeArgument[], callback: (payload: string) => void]
@@ -62,6 +68,10 @@ export type NoteBridge = {
   toggle_note_pinned: RemoteMethod;
   archive_note: RemoteMethod;
   restore_note: RemoteMethod;
+};
+
+export type SearchBridge = {
+  search: RemoteMethod;
 };
 
 type WebChannel = {
@@ -122,6 +132,15 @@ export async function connectNoteBridge(): Promise<NoteBridge> {
   const bridge = channel.objects.taskMyNoteBridge as NoteBridge | undefined;
   if (!bridge) {
     throw new Error('A ponte de notas do taskMy não foi registrada.');
+  }
+  return bridge;
+}
+
+export async function connectSearchBridge(): Promise<SearchBridge> {
+  const channel = await connectChannel();
+  const bridge = channel.objects.taskMySearchBridge as SearchBridge | undefined;
+  if (!bridge) {
+    throw new Error('A ponte de busca do taskMy não foi registrada.');
   }
   return bridge;
 }
