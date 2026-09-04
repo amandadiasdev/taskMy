@@ -105,7 +105,8 @@ class SQLitePersistenceTests(unittest.TestCase):
             self.assertIn("pinned", note_columns)
             self.assertIn("archived", note_columns)
             self.assertIn("trashed_at", note_columns)
-            self.assertEqual(version, 8)
+            self.assertIn("backup_settings", tables)
+            self.assertEqual(version, 9)
 
     def test_category_migration_handles_a_legacy_non_hex_color(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

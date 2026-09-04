@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 
 
-LATEST_SCHEMA_VERSION = 8
+LATEST_SCHEMA_VERSION = 9
 
 
 def default_database_path() -> Path:
@@ -78,6 +78,10 @@ class SQLiteDatabase:
 
             if current_version < 8:
                 self._apply_schema_v8(connection)
+                current_version = 8
+
+            if current_version < 9:
+                self._apply_schema_v9(connection)
 
     @staticmethod
     def _apply_schema_v1(connection: sqlite3.Connection) -> None:
@@ -329,5 +333,28 @@ class SQLiteDatabase:
             """
             INSERT INTO schema_migrations (version, applied_at)
             VALUES (8, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            """
+        )
+
+    @staticmethod
+    def _apply_schema_v9(connection: sqlite3.Connection) -> None:
+        connection.execute(
+            """
+            CREATE TABLE backup_settings (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                automatic_enabled INTEGER NOT NULL DEFAULT 1
+                    CHECK (automatic_enabled IN (0, 1)),
+                directory TEXT NOT NULL
+                    CHECK (length(trim(directory)) > 0),
+                installation_id TEXT NOT NULL
+                    CHECK (length(trim(installation_id)) > 0),
+                last_automatic_backup_at TEXT
+            )
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO schema_migrations (version, applied_at)
+            VALUES (9, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
             """
         )

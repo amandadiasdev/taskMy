@@ -1,9 +1,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Protocol
 
+from taskmy.domain.backup import (
+    BackupFile,
+    BackupKind,
+    BackupManifest,
+    BackupSettings,
+)
 from taskmy.domain.category import Category
 from taskmy.domain.note import Note
 from taskmy.domain.task import Task
@@ -18,6 +24,38 @@ class NoteDocument:
 
 class UnsupportedNoteDocumentVersion(ValueError):
     """Raised when a portable note uses an unknown taskMy version."""
+
+
+class BackupStoreError(RuntimeError):
+    """Raised when a backup package operation cannot be completed."""
+
+
+class BackupSettingsRepository(Protocol):
+    """Seam for persisted automatic backup preferences."""
+
+    def get(self) -> BackupSettings:
+        ...
+
+    def save(self, settings: BackupSettings) -> BackupSettings:
+        ...
+
+
+class BackupStore(Protocol):
+    """Seam for creating and validating versioned backup packages."""
+
+    def create(
+        self,
+        *,
+        directory: str,
+        created_at: datetime,
+        installation_id: str,
+        kind: BackupKind,
+        retention_count: int | None = None,
+    ) -> BackupFile:
+        ...
+
+    def validate(self, path: str) -> BackupManifest:
+        ...
 
 
 class NoteFileGateway(Protocol):
