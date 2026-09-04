@@ -8,10 +8,13 @@ taskMy is a local-first desktop application for managing tasks, notes, time trac
 
 ## Project status
 
-The first desktop vertical slice is under development on the
-`feature/desktop-vertical-slice` branch. It connects the approved weekly
-planning screen to a Python core, a local SQLite database, and a PySide6
-desktop shell.
+The MVP is under active development through small vertical slices. The desktop
+application connects the approved weekly planning screen to a layered Python
+core, a local SQLite database, and a PySide6 shell.
+
+Implemented flows include task capture and completion, weekly planning,
+subtasks, categories, work sessions, Markdown notes, note file transfer, and
+global search across tasks and notes.
 
 The disposable UI prototype remains available under `prototype/taskmy-ui/`.
 
