@@ -484,7 +484,7 @@ Candidate features:
 - time goals by category;
 - estimated versus actual time comparison;
 - a daily focus view containing a small selected set of tasks;
-- quick capture for a task or note;
+- quickly adding a task or note;
 - history of important changes;
 - manual backup;
 - data restoration;

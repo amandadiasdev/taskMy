@@ -255,7 +255,7 @@ Nome, cor, estado ativo ou arquivado e timestamps necessários para histórico.
 
 # 7. Primary user flows
 
-## 7.1 Capturar tarefa rapidamente
+## 7.1 Adicionar tarefa rapidamente
 
 1. A usuária escolhe criar tarefa.
 2. Informa o título.
@@ -343,7 +343,7 @@ Nome, cor, estado ativo ou arquivado e timestamps necessários para histórico.
 | Notas em Markdown simples | Mantém o fluxo textual atual | P0 | Busca, tarefas opcionais | Evita editor rico prematuro | Uma nota pode existir, ser editada, pesquisada e arquivada sem tarefa |
 | Busca global | Recupera informação acumulada | P0 | Tarefas, notas | Sem busca, o arquivo cresce sem ser encontrável | Um termo encontra tarefas e notas correspondentes |
 | Prioridades simples | Ajuda a escolher o que vem primeiro | P1 | Tarefas, filtros | É útil sem criar regras complexas | Uma tarefa aceita baixa, média, alta ou sem prioridade |
-| Captura rápida | Reduz o atrito para registrar ideias | P0 | Tarefas, notas | O problema atual exige atualização rápida | Um título cria uma tarefa ou nota sem preencher formulário completo |
+| Adição rápida | Reduz o atrito para registrar ideias | P0 | Tarefas, notas | O problema atual exige atualização rápida | Um título cria uma tarefa ou nota sem preencher formulário completo |
 | Dashboard | Resume o momento atual sem exigir análise detalhada | P0 | Dados de tarefas e sessões | Reúne pendências, conclusão, atenção e tempo em uma tela simples | A dashboard mostra contagens, planejamento perdido, prazo vencido, tempo total e sessão ativa |
 | Importação do Markdown atual | Evita recadastrar dados existentes | P1 | Parser do formato definido | Facilita a migração inicial | O exemplo documentado é importado sem virar uma sincronização |
 | Lixeira recuperável | Protege contra remoção acidental | P0 | Ciclo de vida | A usuária precisa corrigir ações destrutivas | Um item removido pode ser restaurado |
@@ -421,7 +421,7 @@ Também deve indicar quando existe uma sessão de trabalho ativa.
 
 ## Backlog
 
-Deve permitir captura rápida, busca, filtros, ordenação, edição e arrastar tarefas para a semana.
+Deve permitir adição rápida, busca, filtros, ordenação, edição e arrastar tarefas para a semana.
 
 ## Semana
 
