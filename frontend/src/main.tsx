@@ -355,11 +355,11 @@ function App() {
           setTheme(response.settings.theme);
           return;
         }
-        setBridgeError(response.error.message);
+        setNotice(response.error.message);
       })
       .catch((error: unknown) => {
         if (!active) return;
-        setBridgeError(
+        setNotice(
           error instanceof Error
             ? error.message
             : 'A ponte de aparência não está disponível.',
@@ -398,7 +398,7 @@ function App() {
   async function handleThemeChange(nextTheme: Theme) {
     if (nextTheme === theme) return;
     if (!appearanceBridge) {
-      setBridgeError('As preferências de aparência ainda não estão disponíveis.');
+      setNotice('As preferências de aparência ainda não estão disponíveis.');
       return;
     }
 
@@ -411,14 +411,13 @@ function App() {
       );
       if (!response.ok) {
         setTheme(previousTheme);
-        setBridgeError(response.error.message);
+        setNotice(response.error.message);
         return;
       }
       setTheme(response.settings.theme);
-      setBridgeError('');
     } catch (error) {
       setTheme(previousTheme);
-      setBridgeError(
+      setNotice(
         error instanceof Error
           ? error.message
           : 'Não foi possível salvar o tema escolhido.',
