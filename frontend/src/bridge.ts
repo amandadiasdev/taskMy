@@ -65,6 +65,12 @@ export type BackupSettings = {
   retentionCount: number;
 };
 
+export type Theme = 'light' | 'dark';
+
+export type AppearanceSettings = {
+  theme: Theme;
+};
+
 export type BackupFile = {
   path: string;
   createdAt: string;
@@ -142,6 +148,11 @@ export type BackupBridge = {
   create_backup_now: RemoteMethod;
   validate_backup: RemoteMethod;
   restore_backup: RemoteMethod;
+};
+
+export type AppearanceBridge = {
+  get_settings: RemoteMethod;
+  update_theme: RemoteMethod;
 };
 
 type WebChannel = {
@@ -240,6 +251,17 @@ export async function connectBackupBridge(): Promise<BackupBridge> {
   const bridge = channel.objects.taskMyBackupBridge as BackupBridge | undefined;
   if (!bridge) {
     throw new Error('A ponte de backups do taskMy não foi registrada.');
+  }
+  return bridge;
+}
+
+export async function connectAppearanceBridge(): Promise<AppearanceBridge> {
+  const channel = await connectChannel();
+  const bridge = channel.objects.taskMyAppearanceBridge as
+    | AppearanceBridge
+    | undefined;
+  if (!bridge) {
+    throw new Error('A ponte de aparência do taskMy não foi registrada.');
   }
   return bridge;
 }

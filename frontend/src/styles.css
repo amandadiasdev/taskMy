@@ -786,7 +786,7 @@ h2 {
   place-items: center;
   border: 1px solid var(--border);
   border-radius: 50%;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   font-size: 24px;
   line-height: 1;
@@ -1232,6 +1232,113 @@ h2 {
   margin: 0;
   color: var(--ink);
   font-size: 20px;
+}
+
+.theme-saving {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.theme-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.theme-option {
+  display: grid;
+  grid-template-columns: auto 64px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.theme-option:hover,
+.theme-option.is-selected {
+  border-color: var(--focus);
+}
+
+.theme-option.is-selected {
+  background: var(--aqua-soft);
+  box-shadow: 0 0 0 1px var(--focus);
+}
+
+.theme-option input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--focus);
+}
+
+.theme-options:disabled .theme-option {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.theme-preview {
+  display: grid;
+  grid-template-columns: 15px 1fr;
+  gap: 5px;
+  width: 64px;
+  height: 42px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.theme-preview > span {
+  border-radius: 3px;
+}
+
+.theme-preview-light {
+  background: #fffaf0;
+}
+
+.theme-preview-light > span:first-child {
+  background: #d8e7e1;
+}
+
+.theme-preview-light > span:last-child {
+  background: #faf3dd;
+}
+
+.theme-preview-dark {
+  border-color: #4a5a66;
+  background: #222d37;
+}
+
+.theme-preview-dark > span:first-child {
+  background: #29423f;
+}
+
+.theme-preview-dark > span:last-child {
+  background: #353229;
+}
+
+.theme-option-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.theme-option-copy strong {
+  font-size: 13px;
+}
+
+.theme-option-copy small {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.35;
 }
 
 .backup-switch {
@@ -2233,49 +2340,47 @@ h2 {
   border: 0;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --eggshell: #353229;
-    --blush: #6b3e42;
-    --aqua: #285349;
-    --blue: #294a57;
-    --blush-soft: #432d31;
-    --aqua-soft: #203b38;
-    --blue-soft: #203842;
-    --eggshell-soft: #302f29;
-    --sidebar-surface: #251f1b;
-    --sidebar-selected: #29423f;
-    --app-background: #111820;
-    --surface: #1b242d;
-    --surface-raised: #222d37;
-    --surface-subtle: rgb(35 45 55 / 78%);
-    --surface-muted: #2a3540;
-    --sidebar-border: #4a4038;
-    --sidebar-divider: #5b4c40;
-    --logo-blend-mode: normal;
-    --danger-background: #432d31;
-    --danger-border: #85565b;
-    --danger-text: #ffc0bb;
-    --success-background: #203b38;
-    --success-border: #487f75;
-    --warning-background: #4f4320;
-    --warning-text: #ffe08a;
-    --time-background: #203842;
-    --time-border: #426775;
-    --time-text: #c9d7dd;
-    --complete-control: #4c9f8e;
-    --complete-label: #285349;
-    --ink: #edf3f7;
-    --muted: #aebbc3;
-    --border: #3c4a54;
-    --focus: #82d9d0;
-  }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --eggshell: #353229;
+  --blush: #6b3e42;
+  --aqua: #285349;
+  --blue: #294a57;
+  --blush-soft: #432d31;
+  --aqua-soft: #203b38;
+  --blue-soft: #203842;
+  --eggshell-soft: #302f29;
+  --sidebar-surface: #251f1b;
+  --sidebar-selected: #29423f;
+  --app-background: #111820;
+  --surface: #1b242d;
+  --surface-raised: #222d37;
+  --surface-subtle: rgb(35 45 55 / 78%);
+  --surface-muted: #2a3540;
+  --sidebar-border: #4a4038;
+  --sidebar-divider: #5b4c40;
+  --logo-blend-mode: normal;
+  --danger-background: #432d31;
+  --danger-border: #85565b;
+  --danger-text: #ffc0bb;
+  --success-background: #203b38;
+  --success-border: #487f75;
+  --warning-background: #4f4320;
+  --warning-text: #ffe08a;
+  --time-background: #203842;
+  --time-border: #426775;
+  --time-text: #c9d7dd;
+  --complete-control: #4c9f8e;
+  --complete-label: #285349;
+  --ink: #edf3f7;
+  --muted: #aebbc3;
+  --border: #3c4a54;
+  --focus: #82d9d0;
+}
 
-  .brand-logo {
-    border-radius: 20px;
-    box-shadow: 0 10px 30px rgb(0 0 0 / 24%);
-  }
+:root[data-theme='dark'] .brand-logo {
+  border-radius: 20px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 24%);
 }
 
 @media (max-width: 1100px) {

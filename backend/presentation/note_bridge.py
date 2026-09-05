@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from taskmy.application.note_use_cases import (
+from backend.application.note_use_cases import (
     ArchiveNote,
     ArchivedCategoryCannotBeUsed,
     CreateNote,
@@ -18,8 +18,8 @@ from taskmy.application.note_use_cases import (
     ToggleNotePinned,
     UpdateNote,
 )
-from taskmy.application.ports import UnsupportedNoteDocumentVersion
-from taskmy.domain.note import EmptyNoteTitle
+from backend.application.ports import UnsupportedNoteDocumentVersion
+from backend.domain.note import EmptyNoteTitle
 
 try:
     from PySide6.QtCore import QObject, Slot

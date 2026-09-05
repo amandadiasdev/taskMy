@@ -8,6 +8,8 @@ taskMy is a local-first desktop application for managing tasks, notes, time trac
 
 https://github.com/user-attachments/assets/4187780a-a9e1-40cc-951e-95d2d1b81492
 
+[Animation file](BrandKit/gif-taskmy.mp4)
+
 ## Project status
 
 The MVP is under active development through small vertical slices. The desktop
@@ -59,7 +61,7 @@ cd frontend
 npm install
 npm run build
 cd ..
-PYTHONPATH=. .venv/bin/python -m taskmy.presentation.desktop
+PYTHONPATH=. .venv/bin/python -m backend.presentation.desktop
 ```
 
 The desktop slice stores its SQLite database in the Linux application data

@@ -3,16 +3,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 
-from taskmy.application.ports import CategoryRepository, TaskRepository
-from taskmy.domain.category import Category
-from taskmy.domain.task import (
+from backend.application.ports import CategoryRepository, TaskRepository
+from backend.domain.category import Category
+from backend.domain.task import (
     Subtask,
     Task,
     TaskCompletionBlocked,
     TaskPriority,
     TaskStatus,
 )
-from taskmy.domain.work_session import (
+from backend.domain.work_session import (
     ActiveWorkSessionExists,
     WorkSession,
     WorkSessionNotFound,

@@ -4,7 +4,7 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from taskmy.application.task_use_cases import (
+from backend.application.task_use_cases import (
     AddSubtask,
     AssignTaskCategory,
     ArchiveCategory,
@@ -21,9 +21,9 @@ from taskmy.application.task_use_cases import (
     UpdateCategory,
     UpdateTaskDetails,
 )
-from taskmy.infrastructure.sqlite_database import SQLiteDatabase
-from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
-from taskmy.presentation.bridge import TaskBridge
+from backend.infrastructure.sqlite_database import SQLiteDatabase
+from backend.infrastructure.sqlite_task_repository import SQLiteTaskRepository
+from backend.presentation.bridge import TaskBridge
 
 
 def build_bridge(repository: SQLiteTaskRepository) -> TaskBridge:

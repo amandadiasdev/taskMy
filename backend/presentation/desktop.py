@@ -8,8 +8,12 @@ from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMainWindow
 
-from taskmy import __version__
-from taskmy.application.backup_use_cases import (
+from backend import __version__
+from backend.application.appearance_use_cases import (
+    GetAppearanceSettings,
+    UpdateAppearanceTheme,
+)
+from backend.application.backup_use_cases import (
     CreateManualBackup,
     GetBackupSettings,
     RestoreBackup,
@@ -17,8 +21,12 @@ from taskmy.application.backup_use_cases import (
     UpdateBackupSettings,
     ValidateBackup,
 )
-from taskmy.application.dashboard_use_cases import GetDashboard
-from taskmy.application.note_use_cases import (
+from backend.application.appearance_use_cases import (
+    GetAppearanceSettings,
+    UpdateAppearanceTheme,
+)
+from backend.application.dashboard_use_cases import GetDashboard
+from backend.application.note_use_cases import (
     ArchiveNote,
     CreateNote,
     ExportNoteFile,
@@ -29,12 +37,12 @@ from taskmy.application.note_use_cases import (
     ToggleNotePinned,
     UpdateNote,
 )
-from taskmy.application.search_use_cases import (
+from backend.application.search_use_cases import (
     GlobalSearch,
     NoteSearchSource,
     TaskSearchSource,
 )
-from taskmy.application.task_use_cases import (
+from backend.application.task_use_cases import (
     AddSubtask,
     AssignTaskCategory,
     ArchiveCategory,
@@ -51,35 +59,43 @@ from taskmy.application.task_use_cases import (
     UpdateCategory,
     UpdateTaskDetails,
 )
-from taskmy.application.trash_use_cases import (
+from backend.application.trash_use_cases import (
     ListTrash,
     MoveNoteToTrash,
     MoveTaskToTrash,
     RestoreNoteFromTrash,
     RestoreTaskFromTrash,
 )
-from taskmy.infrastructure.sqlite_database import (
+from backend.infrastructure.sqlite_database import (
     SQLiteDatabase,
     default_database_path,
 )
-from taskmy.infrastructure.sqlite_backup import (
+from backend.infrastructure.sqlite_appearance_settings_repository import (
+    SQLiteAppearanceSettingsRepository,
+)
+from backend.infrastructure.sqlite_backup import (
     SQLiteBackupSettingsRepository,
     TaskMyBackupStore,
     default_backup_directory,
 )
-from taskmy.infrastructure.markdown_note_file_gateway import (
+from backend.infrastructure.sqlite_appearance_settings_repository import (
+    SQLiteAppearanceSettingsRepository,
+)
+from backend.infrastructure.markdown_note_file_gateway import (
     MarkdownNoteFileGateway,
 )
-from taskmy.infrastructure.sqlite_note_repository import SQLiteNoteRepository
-from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
-from taskmy.presentation.bridge import TaskBridge
-from taskmy.presentation.backup_bridge import BackupBridge
-from taskmy.presentation.backup_scheduler import AutomaticBackupScheduler
-from taskmy.presentation.dashboard_bridge import DashboardBridge
-from taskmy.presentation.note_bridge import NoteBridge
-from taskmy.presentation.resources import DesktopResources
-from taskmy.presentation.search_bridge import SearchBridge
-from taskmy.presentation.trash_bridge import TrashBridge
+from backend.infrastructure.sqlite_note_repository import SQLiteNoteRepository
+from backend.infrastructure.sqlite_task_repository import SQLiteTaskRepository
+from backend.presentation.appearance_bridge import AppearanceBridge
+from backend.presentation.backup_bridge import BackupBridge
+from backend.presentation.backup_scheduler import AutomaticBackupScheduler
+from backend.presentation.bridge import TaskBridge
+from backend.presentation.appearance_bridge import AppearanceBridge
+from backend.presentation.dashboard_bridge import DashboardBridge
+from backend.presentation.note_bridge import NoteBridge
+from backend.presentation.resources import DesktopResources
+from backend.presentation.search_bridge import SearchBridge
+from backend.presentation.trash_bridge import TrashBridge
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -97,6 +113,8 @@ def main(argv: list[str] | None = None) -> int:
         database,
         default_directory=default_backup_directory(),
     )
+    appearance_settings_repository = SQLiteAppearanceSettingsRepository(database)
+    appearance_settings_repository = SQLiteAppearanceSettingsRepository(database)
     backup_store = TaskMyBackupStore(database)
     run_automatic_backup = RunAutomaticBackup(
         backup_settings_repository,
@@ -164,6 +182,14 @@ def main(argv: list[str] | None = None) -> int:
             backup_store,
         ),
     )
+    appearance_bridge = AppearanceBridge(
+        get_settings=GetAppearanceSettings(appearance_settings_repository),
+        update_theme=UpdateAppearanceTheme(appearance_settings_repository),
+    )
+    appearance_bridge = AppearanceBridge(
+        get_settings=GetAppearanceSettings(appearance_settings_repository),
+        update_theme=UpdateAppearanceTheme(appearance_settings_repository),
+    )
 
     page = QWebEngineView()
     channel = QWebChannel(page.page())
@@ -173,6 +199,8 @@ def main(argv: list[str] | None = None) -> int:
     channel.registerObject("taskMyDashboardBridge", dashboard_bridge)
     channel.registerObject("taskMyTrashBridge", trash_bridge)
     channel.registerObject("taskMyBackupBridge", backup_bridge)
+    channel.registerObject("taskMyAppearanceBridge", appearance_bridge)
+    channel.registerObject("taskMyAppearanceBridge", appearance_bridge)
     page.page().setWebChannel(channel)
 
     index_path = resources.frontend_index

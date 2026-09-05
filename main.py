@@ -1,4 +1,4 @@
-from taskmy.presentation.desktop import main
+from backend.presentation.desktop import main
 
 
 if __name__ == "__main__":

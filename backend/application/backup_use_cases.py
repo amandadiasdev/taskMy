@@ -3,12 +3,12 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 
-from taskmy.application.ports import (
+from backend.application.ports import (
     BackupSettingsRepository,
     BackupStore,
     BackupStoreError,
 )
-from taskmy.domain.backup import (
+from backend.domain.backup import (
     BackupFile,
     BackupKind,
     BackupManifest,

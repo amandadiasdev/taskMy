@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 from PySide6.QtCore import QObject, QTimer, Slot
 
-from taskmy.application.backup_use_cases import RunAutomaticBackup
+from backend.application.backup_use_cases import RunAutomaticBackup
 
 
 BACKUP_CHECK_INTERVAL_MS = 60 * 60 * 1000

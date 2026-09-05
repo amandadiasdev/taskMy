@@ -1,6 +1,6 @@
 import unittest
 
-from taskmy.domain.category import (
+from backend.domain.category import (
     Category,
     EmptyCategoryName,
     InvalidCategoryColor,

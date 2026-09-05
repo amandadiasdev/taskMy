@@ -20,7 +20,7 @@ try:
 except ImportError:  # pragma: no cover - optional desktop dependency
     QApplication = None
 
-from taskmy.application.task_use_cases import (
+from backend.application.task_use_cases import (
     AddSubtask,
     ArchiveCategory,
     AssignTaskCategory,
@@ -37,9 +37,9 @@ from taskmy.application.task_use_cases import (
     UpdateCategory,
     UpdateTaskDetails,
 )
-from taskmy.infrastructure.sqlite_database import SQLiteDatabase
-from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
-from taskmy.presentation.bridge import TaskBridge
+from backend.infrastructure.sqlite_database import SQLiteDatabase
+from backend.infrastructure.sqlite_task_repository import SQLiteTaskRepository
+from backend.presentation.bridge import TaskBridge
 
 
 def build_bridge(repository: SQLiteTaskRepository) -> TaskBridge:

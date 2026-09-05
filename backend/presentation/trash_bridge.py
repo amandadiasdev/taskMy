@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from taskmy.application.trash_use_cases import (
+from backend.application.trash_use_cases import (
     ListTrash,
     MoveNoteToTrash,
     MoveTaskToTrash,
@@ -10,7 +10,7 @@ from taskmy.application.trash_use_cases import (
     RestoreTaskFromTrash,
     TrashItemNotFound,
 )
-from taskmy.domain.task import TaskTrashBlockedByActiveWorkSession
+from backend.domain.task import TaskTrashBlockedByActiveWorkSession
 
 try:
     from PySide6.QtCore import QObject, Slot

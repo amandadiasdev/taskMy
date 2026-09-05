@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 
-from taskmy.application.search_use_cases import GlobalSearch
+from backend.application.dashboard_use_cases import GetDashboard
 
 try:
     from PySide6.QtCore import QObject, Slot
@@ -18,23 +19,22 @@ except ImportError:  # pragma: no cover - allows core bridge tests without Qt
         return decorator
 
 
-class SearchBridge(QObject):
-    """Small JSON seam between React and the global search use case."""
+class DashboardBridge(QObject):
+    """Small JSON seam between React and the dashboard use case."""
 
-    def __init__(self, global_search: GlobalSearch) -> None:
+    def __init__(self, get_dashboard: GetDashboard) -> None:
         super().__init__()
-        self._global_search = global_search
+        self._get_dashboard = get_dashboard
 
     @Slot(str, result=str)
-    def search(self, query: str) -> str:
-        results = self._global_search.execute(query)
+    def get_dashboard(self, reference_date: str) -> str:
+        dashboard = self._get_dashboard.execute(
+            date.fromisoformat(reference_date)
+        )
         return json.dumps(
-            {
-                "ok": True,
-                "results": [result.to_dict() for result in results],
-            },
+            {"ok": True, "dashboard": dashboard.to_dict()},
             ensure_ascii=False,
         )
 
 
-__all__ = ["SearchBridge"]
+__all__ = ["DashboardBridge"]

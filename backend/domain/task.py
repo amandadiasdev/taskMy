@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone
 from enum import StrEnum
 
-from taskmy.domain.work_session import WorkSession
+from backend.domain.work_session import WorkSession
 
 
 class TaskStatus(StrEnum):

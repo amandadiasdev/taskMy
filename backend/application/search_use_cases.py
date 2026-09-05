@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from taskmy.application.ports import (
+from backend.application.ports import (
     NoteSearchRepository,
     TaskSearchRepository,
 )

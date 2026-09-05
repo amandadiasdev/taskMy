@@ -8,6 +8,7 @@ import {
   type BackupRestoration,
   type BackupSettings,
   type Category,
+  type Theme,
 } from './bridge';
 
 type CategorySettingsProps = {
@@ -22,12 +23,95 @@ type CategorySettingsProps = {
   onArchive: (categoryId: number) => Promise<boolean>;
 };
 
+type AppearanceSettingsProps = {
+  theme: Theme;
+  available: boolean;
+  onChange: (theme: Theme) => Promise<void>;
+};
+
 function formatDateTime(value: string | null): string {
   if (!value) return 'Ainda não realizado';
   return new Intl.DateTimeFormat('pt-BR', {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(new Date(value));
+}
+
+function AppearanceSettings({
+  theme,
+  available,
+  onChange,
+}: AppearanceSettingsProps) {
+  const [saving, setSaving] = useState(false);
+
+  async function handleChange(nextTheme: Theme) {
+    if (saving || nextTheme === theme) return;
+    setSaving(true);
+    try {
+      await onChange(nextTheme);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section
+      className="settings-card appearance-settings"
+      aria-labelledby="appearance-settings-title"
+    >
+      <div className="settings-card-heading">
+        <div>
+          <p className="eyebrow">APARÊNCIA</p>
+          <h2 id="appearance-settings-title">Tema do aplicativo</h2>
+        </div>
+        {saving && <span className="theme-saving">Salvando...</span>}
+      </div>
+      <p className="settings-description">
+        Escolha as cores que deixam o taskMy mais confortável para você.
+      </p>
+
+      <fieldset className="theme-options" disabled={!available || saving}>
+        <legend className="sr-only">Tema do aplicativo</legend>
+        <label className={`theme-option ${theme === 'light' ? 'is-selected' : ''}`}>
+          <input
+            id="theme-light"
+            type="radio"
+            name="theme"
+            value="light"
+            checked={theme === 'light'}
+            onChange={() => void handleChange('light')}
+          />
+          <span className="theme-preview theme-preview-light" aria-hidden="true">
+            <span />
+            <span />
+          </span>
+          <span className="theme-option-copy">
+            <strong>Claro</strong>
+            <small>Fundo leve e luminoso</small>
+          </span>
+        </label>
+
+        <label className={`theme-option ${theme === 'dark' ? 'is-selected' : ''}`}>
+          <input
+            id="theme-dark"
+            type="radio"
+            name="theme"
+            value="dark"
+            checked={theme === 'dark'}
+            onChange={() => void handleChange('dark')}
+          />
+          <span className="theme-preview theme-preview-dark" aria-hidden="true">
+            <span />
+            <span />
+          </span>
+          <span className="theme-option-copy">
+            <strong>Escuro</strong>
+            <small>Fundo suave para pouca luz</small>
+          </span>
+        </label>
+      </fieldset>
+    </section>
+  );
 }
 
 function CategorySettings({
@@ -164,12 +248,18 @@ function CategorySettings({
 
 export function SettingsPage({
   bridge,
+  theme,
+  appearanceAvailable,
+  onThemeChange,
   categories,
   onCreateCategory,
   onUpdateCategory,
   onArchiveCategory,
 }: {
   bridge: BackupBridge | null;
+  theme: Theme;
+  appearanceAvailable: boolean;
+  onThemeChange: AppearanceSettingsProps['onChange'];
   categories: Category[];
   onCreateCategory: CategorySettingsProps['onCreate'];
   onUpdateCategory: CategorySettingsProps['onUpdate'];
@@ -190,7 +280,10 @@ export function SettingsPage({
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!bridge) return;
+    if (!bridge) {
+      setLoading(false);
+      return;
+    }
 
     let active = true;
     setLoading(true);
@@ -356,7 +449,8 @@ export function SettingsPage({
           <p className="eyebrow">PREFERÊNCIAS DO APLICATIVO</p>
           <h1 id="settings-title">Configurações</h1>
           <p>
-            Organize categorias e controle como os dados locais são protegidos.
+            Escolha a aparência, organize categorias e controle como os dados
+            locais são protegidos.
           </p>
         </div>
       </header>
@@ -368,6 +462,11 @@ export function SettingsPage({
       ) : (
         <div className="settings-layout">
           <div className="settings-main">
+            <AppearanceSettings
+              theme={theme}
+              available={appearanceAvailable}
+              onChange={onThemeChange}
+            />
             <CategorySettings
               categories={categories}
               onCreate={onCreateCategory}
