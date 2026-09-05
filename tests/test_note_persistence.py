@@ -3,9 +3,9 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from taskmy.domain.note import Note
-from taskmy.infrastructure.sqlite_database import SQLiteDatabase
-from taskmy.infrastructure.sqlite_note_repository import SQLiteNoteRepository
+from backend.domain.note import Note
+from backend.infrastructure.sqlite_database import SQLiteDatabase
+from backend.infrastructure.sqlite_note_repository import SQLiteNoteRepository
 
 
 class NotePersistenceTests(unittest.TestCase):

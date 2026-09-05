@@ -2,10 +2,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from taskmy.application.task_use_cases import UpdateTaskDetails
-from taskmy.domain.task import InvalidPlannedTime, TaskPriority, TaskStatus
-from taskmy.infrastructure.sqlite_database import SQLiteDatabase
-from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
+from backend.application.task_use_cases import UpdateTaskDetails
+from backend.domain.task import InvalidPlannedTime, TaskPriority, TaskStatus
+from backend.infrastructure.sqlite_database import SQLiteDatabase
+from backend.infrastructure.sqlite_task_repository import SQLiteTaskRepository
 
 
 class TaskDetailsIntegrationTests(unittest.TestCase):

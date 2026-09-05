@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from taskmy.application.ports import AppearanceSettingsRepository
-from taskmy.domain.appearance import AppearanceSettings
+from backend.application.ports import AppearanceSettingsRepository
+from backend.domain.appearance import AppearanceSettings
 
 
 class GetAppearanceSettings:

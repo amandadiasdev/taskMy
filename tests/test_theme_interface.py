@@ -22,15 +22,15 @@ class ThemeInterfaceTests(unittest.TestCase):
         from PySide6.QtWebChannel import QWebChannel
         from PySide6.QtWebEngineWidgets import QWebEngineView
 
-        from taskmy.application.appearance_use_cases import (
+        from backend.application.appearance_use_cases import (
             GetAppearanceSettings,
             UpdateAppearanceTheme,
         )
-        from taskmy.infrastructure.sqlite_appearance_settings_repository import (
+        from backend.infrastructure.sqlite_appearance_settings_repository import (
             SQLiteAppearanceSettingsRepository,
         )
-        from taskmy.infrastructure.sqlite_database import SQLiteDatabase
-        from taskmy.presentation.appearance_bridge import AppearanceBridge
+        from backend.infrastructure.sqlite_database import SQLiteDatabase
+        from backend.presentation.appearance_bridge import AppearanceBridge
 
         cls._temporary_directory = tempfile.TemporaryDirectory()
         database_path = Path(cls._temporary_directory.name) / "theme-interface.db"
@@ -57,6 +57,8 @@ class ThemeInterfaceTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls.view.close()
+        cls.view.deleteLater()
+        cls.app.processEvents()
         cls._temporary_directory.cleanup()
 
     @classmethod
@@ -133,7 +135,7 @@ class ThemeInterfaceTests(unittest.TestCase):
             "dark theme colors were not active",
         )
 
-        from taskmy.domain.appearance import Theme
+        from backend.domain.appearance import Theme
 
         self.assertEqual(self.repository.get().theme, Theme.DARK)
 

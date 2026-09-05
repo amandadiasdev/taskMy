@@ -2,14 +2,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from taskmy.presentation.resources import DesktopResources
+from backend.presentation.resources import DesktopResources
 
 
 class DesktopResourcesTests(unittest.TestCase):
     def test_resolves_frontend_and_icon_from_module_location(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            module_file = root / "taskmy" / "presentation" / "resources.py"
+            module_file = root / "backend" / "presentation" / "resources.py"
             frontend_index = root / "frontend" / "dist" / "index.html"
             application_icon = (
                 root

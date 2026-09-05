@@ -4,10 +4,10 @@ import unittest
 from datetime import date
 from pathlib import Path
 
-from taskmy.application.dashboard_use_cases import GetDashboard
-from taskmy.infrastructure.sqlite_database import SQLiteDatabase
-from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
-from taskmy.presentation.dashboard_bridge import DashboardBridge
+from backend.application.dashboard_use_cases import GetDashboard
+from backend.infrastructure.sqlite_database import SQLiteDatabase
+from backend.infrastructure.sqlite_task_repository import SQLiteTaskRepository
+from backend.presentation.dashboard_bridge import DashboardBridge
 
 
 class DashboardBridgeIntegrationTests(unittest.TestCase):

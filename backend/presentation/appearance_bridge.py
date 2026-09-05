@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import json
 
-from taskmy.application.appearance_use_cases import (
+from backend.application.appearance_use_cases import (
     GetAppearanceSettings,
     UpdateAppearanceTheme,
 )
-from taskmy.domain.appearance import AppearanceSettings, InvalidTheme
+from backend.domain.appearance import AppearanceSettings, InvalidTheme
 
 try:
     from PySide6.QtCore import QObject, Slot

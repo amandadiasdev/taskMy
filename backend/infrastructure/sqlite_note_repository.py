@@ -3,8 +3,8 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timezone
 
-from taskmy.domain.note import Note
-from taskmy.infrastructure.sqlite_database import SQLiteDatabase
+from backend.domain.note import Note
+from backend.infrastructure.sqlite_database import SQLiteDatabase
 
 
 def _parse_datetime(value: str) -> datetime:

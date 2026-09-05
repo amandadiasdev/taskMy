@@ -3,8 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from taskmy.application.ports import DashboardRepository
-from taskmy.domain.task import Task, TaskStatus
+from backend.application.ports import DashboardRepository
+from backend.domain.task import Task, TaskStatus
 
 
 @dataclass(frozen=True, slots=True)

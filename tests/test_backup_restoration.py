@@ -7,24 +7,24 @@ from datetime import datetime, timezone
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from taskmy.application.backup_use_cases import (
+from backend.application.backup_use_cases import (
     CreateManualBackup,
     RestorationConfirmationRequired,
     RestoreBackup,
     ValidateBackup,
 )
-from taskmy.infrastructure.sqlite_backup import (
+from backend.infrastructure.sqlite_backup import (
     DATABASE_ARCHIVE_NAME,
     MANIFEST_ARCHIVE_NAME,
     InvalidBackupPackage,
     SQLiteBackupSettingsRepository,
     TaskMyBackupStore,
 )
-from taskmy.infrastructure.sqlite_database import (
+from backend.infrastructure.sqlite_database import (
     LATEST_SCHEMA_VERSION,
     SQLiteDatabase,
 )
-from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
+from backend.infrastructure.sqlite_task_repository import SQLiteTaskRepository
 
 
 class BackupRestorationIntegrationTests(unittest.TestCase):

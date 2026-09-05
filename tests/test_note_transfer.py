@@ -2,18 +2,18 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from taskmy.application.note_use_cases import (
+from backend.application.note_use_cases import (
     CreateNote,
     ExportNoteFile,
     ImportNoteFile,
 )
-from taskmy.application.ports import UnsupportedNoteDocumentVersion
-from taskmy.infrastructure.markdown_note_file_gateway import (
+from backend.application.ports import UnsupportedNoteDocumentVersion
+from backend.infrastructure.markdown_note_file_gateway import (
     MarkdownNoteFileGateway,
 )
-from taskmy.infrastructure.sqlite_database import SQLiteDatabase
-from taskmy.infrastructure.sqlite_note_repository import SQLiteNoteRepository
-from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
+from backend.infrastructure.sqlite_database import SQLiteDatabase
+from backend.infrastructure.sqlite_note_repository import SQLiteNoteRepository
+from backend.infrastructure.sqlite_task_repository import SQLiteTaskRepository
 
 
 class NoteTransferIntegrationTests(unittest.TestCase):

@@ -5,15 +5,15 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from taskmy.application.appearance_use_cases import (
+from backend.application.appearance_use_cases import (
     GetAppearanceSettings,
     UpdateAppearanceTheme,
 )
-from taskmy.infrastructure.sqlite_appearance_settings_repository import (
+from backend.infrastructure.sqlite_appearance_settings_repository import (
     SQLiteAppearanceSettingsRepository,
 )
-from taskmy.infrastructure.sqlite_database import SQLiteDatabase
-from taskmy.presentation.appearance_bridge import AppearanceBridge
+from backend.infrastructure.sqlite_database import SQLiteDatabase
+from backend.presentation.appearance_bridge import AppearanceBridge
 
 
 class AppearanceSettingsIntegrationTests(unittest.TestCase):

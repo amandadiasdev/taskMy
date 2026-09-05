@@ -3,23 +3,23 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from taskmy.application.backup_use_cases import (
+from backend.application.backup_use_cases import (
     CreateManualBackup,
     GetBackupSettings,
     RestoreBackup,
     UpdateBackupSettings,
     ValidateBackup,
 )
-from taskmy.infrastructure.sqlite_backup import (
+from backend.infrastructure.sqlite_backup import (
     SQLiteBackupSettingsRepository,
     TaskMyBackupStore,
 )
-from taskmy.infrastructure.sqlite_database import (
+from backend.infrastructure.sqlite_database import (
     LATEST_SCHEMA_VERSION,
     SQLiteDatabase,
 )
-from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
-from taskmy.presentation.backup_bridge import BackupBridge
+from backend.infrastructure.sqlite_task_repository import SQLiteTaskRepository
+from backend.presentation.backup_bridge import BackupBridge
 
 
 class BackupBridgeIntegrationTests(unittest.TestCase):

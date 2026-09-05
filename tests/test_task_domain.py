@@ -1,7 +1,7 @@
 import unittest
 from datetime import date, datetime, timedelta, timezone
 
-from taskmy.domain.task import (
+from backend.domain.task import (
     Subtask,
     SubtaskNotFound,
     Task,
@@ -9,7 +9,7 @@ from taskmy.domain.task import (
     TaskStartBlocked,
     TaskStatus,
 )
-from taskmy.domain.work_session import (
+from backend.domain.work_session import (
     FutureWorkSession,
     InvalidWorkSession,
     WorkSession,

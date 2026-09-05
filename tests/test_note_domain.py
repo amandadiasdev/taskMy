@@ -1,6 +1,6 @@
 import unittest
 
-from taskmy.domain.note import Note
+from backend.domain.note import Note
 
 
 class NoteDomainTests(unittest.TestCase):

@@ -3,9 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from taskmy.application.ports import NoteTrashRepository, TaskTrashRepository
-from taskmy.domain.note import Note
-from taskmy.domain.task import Task
+from backend.application.ports import NoteTrashRepository, TaskTrashRepository
+from backend.domain.note import Note
+from backend.domain.task import Task
 
 
 class TrashItemNotFound(Exception):

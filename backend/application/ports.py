@@ -4,17 +4,17 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
 
-from taskmy.domain.backup import (
+from backend.domain.backup import (
     BackupFile,
     BackupKind,
     BackupManifest,
     BackupSettings,
 )
-from taskmy.domain.appearance import AppearanceSettings
-from taskmy.domain.category import Category
-from taskmy.domain.note import Note
-from taskmy.domain.task import Task
-from taskmy.domain.work_session import WorkSession
+from backend.domain.appearance import AppearanceSettings
+from backend.domain.category import Category
+from backend.domain.note import Note
+from backend.domain.task import Task
+from backend.domain.work_session import WorkSession
 
 
 @dataclass(frozen=True, slots=True)

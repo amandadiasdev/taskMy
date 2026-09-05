@@ -2,14 +2,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from taskmy.application.ports import (
+from backend.application.ports import (
     CategoryRepository,
     NoteDocument,
     NoteFileGateway,
     NoteRepository,
     TaskRepository,
 )
-from taskmy.domain.note import Note
+from backend.domain.note import Note
 
 
 class NoteCategoryNotFound(Exception):

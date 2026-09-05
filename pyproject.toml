@@ -12,8 +12,8 @@ dependencies = [
 ]
 
 [project.scripts]
-taskmy = "taskmy.presentation.desktop:main"
+taskmy = "backend.presentation.desktop:main"
 
 [tool.setuptools.packages.find]
-include = ["taskmy*"]
+include = ["backend*"]
 

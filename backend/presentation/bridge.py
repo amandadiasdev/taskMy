@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from datetime import date
 
-from taskmy.application.task_use_cases import (
+from backend.application.task_use_cases import (
     AddSubtask,
     ArchivedCategoryCannotBeAssigned,
     ArchiveCategory,
@@ -24,7 +24,7 @@ from taskmy.application.task_use_cases import (
     UpdateCategory,
     UpdateTaskDetails,
 )
-from taskmy.domain.task import (
+from backend.domain.task import (
     EmptySubtaskTitle,
     EmptyTaskTitle,
     InvalidPlannedTime,
@@ -33,13 +33,13 @@ from taskmy.domain.task import (
     TaskPriority,
     TaskStartBlocked,
 )
-from taskmy.domain.category import (
+from backend.domain.category import (
     DuplicateCategoryName,
     EmptyCategoryName,
     InvalidCategoryColor,
     InvalidCategoryEmoji,
 )
-from taskmy.domain.work_session import (
+from backend.domain.work_session import (
     ActiveWorkSessionExists,
     WorkSessionNotFound,
 )

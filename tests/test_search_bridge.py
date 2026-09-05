@@ -3,16 +3,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from taskmy.application.search_use_cases import (
+from backend.application.search_use_cases import (
     GlobalSearch,
     NoteSearchSource,
     TaskSearchSource,
 )
-from taskmy.domain.note import Note
-from taskmy.infrastructure.sqlite_database import SQLiteDatabase
-from taskmy.infrastructure.sqlite_note_repository import SQLiteNoteRepository
-from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
-from taskmy.presentation.search_bridge import SearchBridge
+from backend.domain.note import Note
+from backend.infrastructure.sqlite_database import SQLiteDatabase
+from backend.infrastructure.sqlite_note_repository import SQLiteNoteRepository
+from backend.infrastructure.sqlite_task_repository import SQLiteTaskRepository
+from backend.presentation.search_bridge import SearchBridge
 
 
 class SearchBridgeIntegrationTests(unittest.TestCase):

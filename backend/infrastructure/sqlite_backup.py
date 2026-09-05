@@ -11,15 +11,15 @@ from datetime import datetime
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
-from taskmy import __version__
-from taskmy.application.ports import BackupStoreError
-from taskmy.domain.backup import (
+from backend import __version__
+from backend.application.ports import BackupStoreError
+from backend.domain.backup import (
     BackupFile,
     BackupKind,
     BackupManifest,
     BackupSettings,
 )
-from taskmy.infrastructure.sqlite_database import (
+from backend.infrastructure.sqlite_database import (
     LATEST_SCHEMA_VERSION,
     SQLiteDatabase,
     default_database_path,

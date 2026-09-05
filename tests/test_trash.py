@@ -3,19 +3,19 @@ import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-from taskmy.application.trash_use_cases import (
+from backend.application.trash_use_cases import (
     ListTrash,
     MoveNoteToTrash,
     MoveTaskToTrash,
     RestoreNoteFromTrash,
     RestoreTaskFromTrash,
 )
-from taskmy.domain.note import Note
-from taskmy.domain.task import TaskTrashBlockedByActiveWorkSession
-from taskmy.domain.work_session import WorkSession
-from taskmy.infrastructure.sqlite_database import SQLiteDatabase
-from taskmy.infrastructure.sqlite_note_repository import SQLiteNoteRepository
-from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
+from backend.domain.note import Note
+from backend.domain.task import TaskTrashBlockedByActiveWorkSession
+from backend.domain.work_session import WorkSession
+from backend.infrastructure.sqlite_database import SQLiteDatabase
+from backend.infrastructure.sqlite_note_repository import SQLiteNoteRepository
+from backend.infrastructure.sqlite_task_repository import SQLiteTaskRepository
 
 
 class TrashIntegrationTests(unittest.TestCase):

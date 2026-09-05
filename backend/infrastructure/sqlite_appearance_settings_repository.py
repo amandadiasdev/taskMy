@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from taskmy.domain.appearance import AppearanceSettings, Theme
-from taskmy.infrastructure.sqlite_database import SQLiteDatabase
+from backend.domain.appearance import AppearanceSettings, Theme
+from backend.infrastructure.sqlite_database import SQLiteDatabase
 
 
 class SQLiteAppearanceSettingsRepository:

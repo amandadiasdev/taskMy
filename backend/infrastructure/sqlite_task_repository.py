@@ -3,14 +3,14 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime, timezone
 
-from taskmy.domain.category import Category, DuplicateCategoryName
-from taskmy.domain.task import Subtask, Task, TaskPriority, TaskStatus
-from taskmy.domain.work_session import (
+from backend.domain.category import Category, DuplicateCategoryName
+from backend.domain.task import Subtask, Task, TaskPriority, TaskStatus
+from backend.domain.work_session import (
     ActiveWorkSessionExists,
     WorkSession,
     WorkSessionNotFound,
 )
-from taskmy.infrastructure.sqlite_database import SQLiteDatabase
+from backend.infrastructure.sqlite_database import SQLiteDatabase
 
 
 def _parse_datetime(value: str) -> datetime:

@@ -61,7 +61,7 @@ cd frontend
 npm install
 npm run build
 cd ..
-PYTHONPATH=. .venv/bin/python -m taskmy.presentation.desktop
+PYTHONPATH=. .venv/bin/python -m backend.presentation.desktop
 ```
 
 The desktop slice stores its SQLite database in the Linux application data

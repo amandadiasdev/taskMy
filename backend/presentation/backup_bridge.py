@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from taskmy.application.backup_use_cases import (
+from backend.application.backup_use_cases import (
     AUTOMATIC_BACKUP_INTERVAL,
     AUTOMATIC_BACKUP_RETENTION,
     BackupDirectoryRequired,
@@ -13,8 +13,8 @@ from taskmy.application.backup_use_cases import (
     UpdateBackupSettings,
     ValidateBackup,
 )
-from taskmy.application.ports import BackupStoreError
-from taskmy.domain.backup import BackupFile, BackupManifest, BackupSettings
+from backend.application.ports import BackupStoreError
+from backend.domain.backup import BackupFile, BackupManifest, BackupSettings
 
 try:
     from PySide6.QtCore import QObject, Slot

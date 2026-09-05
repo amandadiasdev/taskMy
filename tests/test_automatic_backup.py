@@ -3,17 +3,17 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from taskmy.application.backup_use_cases import RunAutomaticBackup
-from taskmy.domain.backup import BackupKind, BackupSettings
-from taskmy.infrastructure.sqlite_backup import (
+from backend.application.backup_use_cases import RunAutomaticBackup
+from backend.domain.backup import BackupKind, BackupSettings
+from backend.infrastructure.sqlite_backup import (
     SQLiteBackupSettingsRepository,
     TaskMyBackupStore,
 )
-from taskmy.infrastructure.sqlite_database import (
+from backend.infrastructure.sqlite_database import (
     LATEST_SCHEMA_VERSION,
     SQLiteDatabase,
 )
-from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
+from backend.infrastructure.sqlite_task_repository import SQLiteTaskRepository
 
 
 class AutomaticBackupIntegrationTests(unittest.TestCase):

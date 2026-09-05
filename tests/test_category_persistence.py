@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from taskmy.infrastructure.sqlite_database import SQLiteDatabase
-from taskmy.infrastructure.sqlite_task_repository import SQLiteTaskRepository
+from backend.infrastructure.sqlite_database import SQLiteDatabase
+from backend.infrastructure.sqlite_task_repository import SQLiteTaskRepository
 
 
 class CategoryPersistenceTests(unittest.TestCase):
