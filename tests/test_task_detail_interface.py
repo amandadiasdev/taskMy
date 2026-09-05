@@ -130,6 +130,91 @@ class TaskDetailInterfaceTests(unittest.TestCase):
             QTest.qWait(50)
         self.fail(f"Interface condition was not met: {script}")
 
+    def test_week_shows_monday_through_saturday_without_sunday(self) -> None:
+        expected_labels = [
+            "Backlog",
+            "Segunda",
+            "Terça",
+            "Quarta",
+            "Quinta",
+            "Sexta",
+            "Sábado",
+        ]
+        self._wait_for("document.readyState === 'complete'")
+        self._evaluate(
+            "[...document.querySelectorAll('.nav-item')]"
+            ".find((button) => button.textContent.includes('Semana')).click()"
+        )
+        self._wait_for("document.querySelector('.column-board') !== null")
+
+        column_labels = json.loads(
+            self._evaluate(
+                "JSON.stringify("
+                "[...document.querySelectorAll('.column-day-label strong')]"
+                ".map((label) => label.textContent)"
+                ")"
+            )
+        )
+        self.assertEqual(column_labels, expected_labels)
+
+        screenshot_path = os.environ.get("TASKMY_WEEK_UI_SCREENSHOT")
+        if screenshot_path:
+            self.page.repaint()
+            QTest.qWait(500)
+            self.assertTrue(self.page.grab().save(screenshot_path))
+
+        self._wait_for("document.querySelector('.task-card') !== null")
+        self._evaluate("document.querySelector('.task-card').click()")
+        self._wait_for("document.querySelector('#task-planning') !== null")
+        planning_options = json.loads(
+            self._evaluate(
+                "JSON.stringify("
+                "[...document.querySelectorAll('#task-planning option')]"
+                ".map((option) => option.textContent.trim())"
+                ")"
+            )
+        )
+        self.assertEqual(planning_options, expected_labels)
+
+    def test_dialog_is_large_and_close_button_is_in_top_right(self) -> None:
+        self._wait_for("document.readyState === 'complete'")
+        self._evaluate(
+            "[...document.querySelectorAll('.nav-item')]"
+            ".find((button) => button.textContent.includes('Semana')).click()"
+        )
+        self._wait_for("document.querySelector('.task-card') !== null")
+        self._evaluate("document.querySelector('.task-card').click()")
+        self._wait_for(
+            "document.querySelector('[role=dialog][aria-modal=true]') !== null"
+        )
+
+        layout = json.loads(
+            self._evaluate(
+                "JSON.stringify((() => {"
+                "const dialog = document.querySelector('[role=dialog]');"
+                "const closeButton = document.querySelector("
+                "'[aria-label=\"Fechar detalhes da tarefa\"]'"
+                ");"
+                "const dialogBounds = dialog.getBoundingClientRect();"
+                "const buttonBounds = closeButton.getBoundingClientRect();"
+                "return ["
+                "innerWidth,"
+                "dialogBounds.width,"
+                "buttonBounds.top - dialogBounds.top,"
+                "dialogBounds.right - buttonBounds.right"
+                "];"
+                "})())"
+            )
+        )
+        viewport_width, dialog_width, top_gap, right_gap = layout
+
+        self.assertGreaterEqual(
+            dialog_width,
+            viewport_width * 0.75,
+        )
+        self.assertLessEqual(top_gap, 28)
+        self.assertLessEqual(right_gap, 28)
+
     def test_card_opens_details_and_persists_description_and_subtask(
         self,
     ) -> None:

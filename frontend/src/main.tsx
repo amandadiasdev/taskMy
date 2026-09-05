@@ -75,7 +75,14 @@ type WeekColumn = {
   plannedDate: string | null;
 };
 
-const dayNames = ['Backlog', 'Terça', 'Quarta'];
+const planningDayNames = [
+  'Segunda',
+  'Terça',
+  'Quarta',
+  'Quinta',
+  'Sexta',
+  'Sábado',
+];
 
 function toIsoDate(value: Date): string {
   return value.toISOString().slice(0, 10);
@@ -158,9 +165,11 @@ function App() {
 
   const columns = useMemo<WeekColumn[]>(
     () => [
-      { label: dayNames[0], plannedDate: null },
-      { label: dayNames[1], plannedDate: addDays(weekStart, 1) },
-      { label: dayNames[2], plannedDate: addDays(weekStart, 2) },
+      { label: 'Backlog', plannedDate: null },
+      ...planningDayNames.map((label, dayOffset) => ({
+        label,
+        plannedDate: addDays(weekStart, dayOffset),
+      })),
     ],
     [weekStart],
   );

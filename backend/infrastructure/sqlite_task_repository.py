@@ -187,7 +187,7 @@ class SQLiteTaskRepository:
             return self._row_to_task(connection, row) if row else None
 
     def list_for_week(self, week_start: date) -> list[Task]:
-        week_end = date.fromordinal(week_start.toordinal() + 6)
+        week_end = date.fromordinal(week_start.toordinal() + 5)
         with self._database.connect() as connection:
             rows = connection.execute(
                 """

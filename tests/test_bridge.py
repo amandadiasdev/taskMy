@@ -125,6 +125,21 @@ class TaskBridgeIntegrationTests(unittest.TestCase):
         self.assertTrue(response["ok"])
         self.assertEqual(response["tasks"][0]["plannedDate"], "2026-09-08")
 
+    def test_bridge_lists_monday_through_saturday_without_sunday(self) -> None:
+        saturday_task = self.repository.create("Saturday task")
+        sunday_task = self.repository.create("Sunday task")
+        self.repository.plan_task(saturday_task.id, date(2026, 9, 12))
+        self.repository.plan_task(sunday_task.id, date(2026, 9, 13))
+
+        response = json.loads(
+            self.bridge.list_week_tasks("2026-09-07")
+        )
+        listed_titles = [task["title"] for task in response["tasks"]]
+
+        self.assertTrue(response["ok"])
+        self.assertIn("Saturday task", listed_titles)
+        self.assertNotIn("Sunday task", listed_titles)
+
     def test_bridge_adds_and_toggles_subtask(self) -> None:
         task = self.repository.create("Plan task")
 

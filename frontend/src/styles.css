@@ -566,8 +566,10 @@ h2 {
 
 .column-board {
   display: grid;
-  grid-template-columns: repeat(3, minmax(200px, 1fr));
+  grid-template-columns: repeat(7, minmax(200px, 1fr));
   gap: 16px;
+  padding-bottom: 12px;
+  overflow-x: auto;
 }
 
 .day-column {
@@ -751,11 +753,12 @@ h2 {
 }
 
 .task-details {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(220px, 0.8fr) minmax(320px, 1.2fr);
   gap: 24px;
   align-content: start;
-  width: min(760px, calc(100vw - 32px));
+  width: min(1040px, calc(100vw - 32px));
   height: calc(100vh - 32px);
   margin: 16px;
   padding: 24px;
@@ -771,6 +774,7 @@ h2 {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
+  padding-right: 52px;
 }
 
 .detail-title-row h2 {
@@ -778,6 +782,9 @@ h2 {
 }
 
 .detail-close-button {
+  position: absolute;
+  top: 24px;
+  right: 24px;
   display: grid;
   flex: 0 0 auto;
   width: 36px;
@@ -861,6 +868,7 @@ h2 {
   display: grid;
   gap: 11px;
   align-content: start;
+  padding-top: 52px;
 }
 
 .planning-control {
@@ -2402,11 +2410,15 @@ h2 {
   }
 
   .column-board {
-    grid-template-columns: repeat(3, minmax(170px, 1fr));
+    grid-template-columns: repeat(7, minmax(170px, 1fr));
   }
 
   .task-details {
     grid-template-columns: 1fr;
+  }
+
+  .detail-controls {
+    padding-top: 0;
   }
 
   .notes-layout {
