@@ -113,7 +113,7 @@ O controle de conclusão MUST ser clicável. Um clique no checkbox ou botão de 
 
 ## 4.5 Weekly planning
 
-- **FR-WEK-01 MUST** exibir uma semana iniciada na segunda-feira.
+- **FR-WEK-01 MUST** exibir seis dias de planejamento, de segunda-feira a sábado, sem uma coluna para domingo.
 - **FR-WEK-02 MUST** permitir navegar entre semanas.
 - **FR-WEK-03 MUST** permitir arrastar tarefas entre dias.
 - **FR-WEK-04 MUST** permitir reordenar tarefas dentro de um dia.
@@ -425,7 +425,7 @@ Deve permitir adição rápida, busca, filtros, ordenação, edição e arrastar
 
 ## Semana
 
-Deve mostrar os dias da semana, tarefas ordenáveis, tarefas concluídas, indicadores de planejamento perdido e prazo vencido e ações de conclusão, edição e retorno ao backlog.
+Deve mostrar os seis dias de planejamento, de segunda-feira a sábado, sem domingo. Também deve mostrar tarefas ordenáveis, tarefas concluídas, indicadores de planejamento perdido e prazo vencido e ações de conclusão, edição e retorno ao backlog.
 
 ## Detalhes da tarefa
 

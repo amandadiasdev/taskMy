@@ -71,9 +71,9 @@ changed from the Backups settings screen.
 
 ## Documentation
 
-- [Project Context](CONTEXT.md)
-- [Specification](Specification.md)
-- [Documentation](Documentation.md)
-- [Design System](design-system.md)
+- [Project Context](docs/CONTEXT.md)
+- [Specification](docs/Specification.md)
+- [Documentation](docs/Documentation.md)
+- [Design System](docs/design-system.md)
 - [Architecture Decision Records](docs/adr/)
 - [Markdown note format](docs/markdown-note-format.md)

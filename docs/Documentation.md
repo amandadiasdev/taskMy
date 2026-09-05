@@ -170,7 +170,7 @@ Dragging a task onto a day changes only its schedule. Scheduling a task must nev
 
 ## 5. Weekly planning
 
-The application must display a week with tasks arranged by day.
+The application must display six planning days, from Monday through Saturday, with tasks arranged by day. Sunday must not appear as a planning column.
 
 The user must be able to:
 

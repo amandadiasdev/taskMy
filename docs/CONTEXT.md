@@ -17,7 +17,7 @@ Conjunto de tarefas ainda sem uma data planejada.
 _Evitar_: lista de atrasadas, fila de execução.
 
 **Planejamento semanal**:
-Organização das tarefas por uma semana e por um dia planejado.
+Organização das tarefas de segunda-feira a sábado por um dia planejado. Domingo fica fora do quadro semanal.
 _Evitar_: agenda, quando o assunto for apenas a organização interna de tarefas.
 
 **Data planejada**:
