@@ -6,13 +6,15 @@
 
 taskMy is a local-first desktop application for managing tasks, notes, time tracking, and personal organization.
 
+https://github.com/user-attachments/assets/4187780a-a9e1-40cc-951e-95d2d1b81492
+
 ## Project status
 
 The MVP is under active development through small vertical slices. The desktop
 application connects the approved weekly planning screen to a layered Python
 core, a local SQLite database, and a PySide6 shell.
 
-Implemented flows include task capture and completion, editable task details,
+Implemented flows include adding and completing tasks, editable task details,
 weekly planning, subtasks, priorities, planned and actual time, categories,
 work sessions, Markdown notes, note file transfer, and global search across
 tasks and notes. A local dashboard summarizes pending and completed tasks,
