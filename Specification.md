@@ -146,20 +146,18 @@ O controle de conclusão MUST ser clicável. Um clique no checkbox ou botão de 
 - **FR-NOT-06 MUST** permitir fixar e arquivar notas.
 - **FR-NOT-07 MUST** manter a nota quando a tarefa vinculada for movida para a lixeira ou excluída permanentemente.
 
-## 4.8 Search, overview and reports
+## 4.8 Search and dashboard
 
 - **FR-REP-01 MUST** oferecer busca global em tarefas e notas.
-- **FR-REP-02 MUST** exibir contagem de tarefas pendentes e concluídas.
-- **FR-REP-03 MUST** exibir tarefas com planejamento perdido e prazo vencido.
-- **FR-REP-04 MUST** exibir tempo total realizado.
-- **FR-REP-05 MUST** exibir tempo por tarefa e por categoria histórica.
-- **FR-REP-06 MUST** comparar tempo planejado e tempo realizado quando houver estimativa.
-- **FR-REP-07 MUST** permitir selecionar um período para os relatórios.
-- **FR-REP-08 MUST** apresentar estado vazio útil quando não houver dados.
+- **FR-REP-02 MUST** apresentar em uma dashboard a contagem de tarefas pendentes e concluídas.
+- **FR-REP-03 MUST** listar na dashboard as tarefas com planejamento perdido e prazo vencido.
+- **FR-REP-04 MUST** exibir na dashboard o tempo total realizado.
+- **FR-REP-05 MUST** indicar quando existe uma sessão de trabalho ativa e a tarefa associada.
+- **FR-REP-06 MUST** apresentar estados vazios úteis quando não houver tarefas que precisem de atenção.
 
 ## 4.9 Interface and accessibility
 
-- **FR-UI-01 MUST** separar visualmente backlog, planejamento semanal, notas, relatórios e lixeira.
+- **FR-UI-01 MUST** separar visualmente dashboard, backlog, planejamento semanal, notas e lixeira.
 - **FR-UI-02 MUST** oferecer tema claro e escuro.
 - **FR-UI-03 MUST** manter contraste suficiente.
 - **FR-UI-04 MUST** não usar cor como único indicador de estado.
@@ -257,7 +255,7 @@ Nome, cor, estado ativo ou arquivado e timestamps necessários para histórico.
 
 # 7. Primary user flows
 
-## 7.1 Capturar tarefa rapidamente
+## 7.1 Adicionar tarefa rapidamente
 
 1. A usuária escolhe criar tarefa.
 2. Informa o título.
@@ -309,7 +307,7 @@ Nome, cor, estado ativo ou arquivado e timestamps necessários para histórico.
 1. A usuária escolhe arquivar uma categoria.
 2. O sistema retira a categoria dos seletores de novos itens.
 3. Tarefas, notas e sessões continuam preservadas.
-4. Relatórios históricos continuam podendo consultar a categoria.
+4. Consultas históricas continuam podendo usar a categoria preservada.
 
 ## 7.8 Remover e restaurar item
 
@@ -333,7 +331,7 @@ Nome, cor, estado ativo ou arquivado e timestamps necessários para histórico.
 | Recurso | Problema que resolve | Prioridade | Dependências | Justificativa | Critério de aceitação |
 |---|---|---:|---|---|---|
 | Aplicativo desktop local | Evita depender de navegador, servidor ou internet | P0 | Plataforma Linux | É a finalidade principal do produto | O release abre por atalho sem terminal ou navegador |
-| Categorias | Organiza áreas diferentes da vida | P0 | Tarefa, nota, relatórios | A usuária trabalha com universidade, pesquisa e outras áreas | É possível criar, editar, colorir, filtrar e arquivar uma categoria |
+| Categorias | Organiza áreas diferentes da vida | P0 | Tarefa, nota, dashboard | A usuária trabalha com universidade, pesquisa e outras áreas | É possível criar, editar, colorir, filtrar e arquivar uma categoria |
 | Tarefas | Centraliza unidades de trabalho | P0 | Categoria opcional | É o núcleo do produto | Uma tarefa pode ser criada, editada, planejada e concluída |
 | Controle de conclusão por clique | Torna a atualização rápida | P0 | Tarefas, subtarefas | A usuária solicitou conclusão por clique | Um clique válido conclui e persiste a tarefa |
 | Subtarefas checklist | Divide trabalhos grandes sem criar outro fluxo | P0 | Tarefa | Resolve decomposição com regra simples | A tarefa mostra progresso e bloqueia conclusão com subtarefas abertas |
@@ -345,8 +343,8 @@ Nome, cor, estado ativo ou arquivado e timestamps necessários para histórico.
 | Notas em Markdown simples | Mantém o fluxo textual atual | P0 | Busca, tarefas opcionais | Evita editor rico prematuro | Uma nota pode existir, ser editada, pesquisada e arquivada sem tarefa |
 | Busca global | Recupera informação acumulada | P0 | Tarefas, notas | Sem busca, o arquivo cresce sem ser encontrável | Um termo encontra tarefas e notas correspondentes |
 | Prioridades simples | Ajuda a escolher o que vem primeiro | P1 | Tarefas, filtros | É útil sem criar regras complexas | Uma tarefa aceita baixa, média, alta ou sem prioridade |
-| Captura rápida | Reduz o atrito para registrar ideias | P0 | Tarefas, notas | O problema atual exige atualização rápida | Um título cria uma tarefa ou nota sem preencher formulário completo |
-| Relatórios básicos | Mostra conclusão, atraso e investimento de tempo | P0 | Dados de tarefas e sessões | Responde às quatro perguntas principais do produto | O relatório mostra contagens, atrasos e tempos por tarefa e categoria |
+| Adição rápida | Reduz o atrito para registrar ideias | P0 | Tarefas, notas | O problema atual exige atualização rápida | Um título cria uma tarefa ou nota sem preencher formulário completo |
+| Dashboard | Resume o momento atual sem exigir análise detalhada | P0 | Dados de tarefas e sessões | Reúne pendências, conclusão, atenção e tempo em uma tela simples | A dashboard mostra contagens, planejamento perdido, prazo vencido, tempo total e sessão ativa |
 | Importação do Markdown atual | Evita recadastrar dados existentes | P1 | Parser do formato definido | Facilita a migração inicial | O exemplo documentado é importado sem virar uma sincronização |
 | Lixeira recuperável | Protege contra remoção acidental | P0 | Ciclo de vida | A usuária precisa corrigir ações destrutivas | Um item removido pode ser restaurado |
 | Backup manual | Protege os dados e permite transferência | P0 | SQLite, arquivo versionado | É o mecanismo de recuperação do MVP | A usuária escolhe o local e cria um backup validável |
@@ -372,7 +370,8 @@ Nome, cor, estado ativo ou arquivado e timestamps necessários para histórico.
 | Duplicação de tarefas | Reduz criação manual de tarefas parecidas | P2 | Tarefas, subtarefas | É conveniência | Uma cópia não herda histórico ou conclusão indevidamente |
 | Editor rico de notas | Melhora formatação visual | P2 | Notas, acessibilidade | Markdown simples é suficiente inicialmente | A usuária aplica formatação sem perder conteúdo |
 | Desfazer geral | Recupera alterações recentes | P2 | Histórico de operações | Requer definir escopo e persistência do desfazer | Uma ação suportada pode ser desfeita e refeita |
-| Resumo semanal | Resume desempenho da semana | P2 | Relatórios, períodos | É útil depois de haver histórico | O resumo mostra dados reais e estado vazio quando necessário |
+| Resumo semanal | Resume desempenho da semana | P2 | Dashboard, períodos | É útil depois de haver histórico | O resumo mostra dados reais e estado vazio quando necessário |
+| Relatórios detalhados | Analisa tempo e conclusão por tarefa, categoria e período | P2 | Dashboard, sessões e histórico | Comparações e períodos não são necessários para a visão atual do MVP | A usuária seleciona um período e consulta tempo por tarefa e categoria |
 | Metas de tempo por categoria | Compara investimento com uma meta | P3 | Sessões, relatórios | Pode criar pressão desnecessária sem necessidade comprovada | A usuária cria uma meta e vê realizado versus meta |
 | Histórico de alterações | Explica mudanças importantes | P3 | Eventos, armazenamento | Aumenta o volume e a complexidade do histórico | Uma alteração importante pode ser consultada com data e origem |
 | Atualização automática | Reduz manutenção manual | P2 | Instalador, distribuição | Exige download, permissões e rollback | A usuária pode atualizar com confirmação e preservação de dados |
@@ -411,10 +410,10 @@ Deve apresentar o nome de trabalho, explicar que os dados são locais e permitir
 
 Deve conter navegação lateral ou equivalente para:
 
+- Dashboard;
 - Backlog;
 - Semana;
 - Notas;
-- Relatórios;
 - Lixeira;
 - Configurações.
 
@@ -422,7 +421,7 @@ Também deve indicar quando existe uma sessão de trabalho ativa.
 
 ## Backlog
 
-Deve permitir captura rápida, busca, filtros, ordenação, edição e arrastar tarefas para a semana.
+Deve permitir adição rápida, busca, filtros, ordenação, edição e arrastar tarefas para a semana.
 
 ## Semana
 
@@ -440,9 +439,9 @@ Deve listar notas, permitir busca, fixação, arquivamento, categorização e cr
 
 Deve permitir título, conteúdo Markdown simples, categoria opcional e vínculo opcional com uma tarefa.
 
-## Relatórios
+## Dashboard
 
-Deve mostrar cartões, listas ou gráficos simples para pendências, conclusão, atrasos, tempo por tarefa, tempo por categoria e estimado versus realizado.
+Deve mostrar cartões e listas simples para pendências, conclusão, planejamento perdido, prazo vencido, tempo total realizado e sessão de trabalho ativa. Não deve exigir seleção de período, gráficos ou comparação entre tempo planejado e realizado no MVP.
 
 ## Categorias
 
@@ -548,9 +547,9 @@ O formato final do pacote Linux será validado durante o protótipo de distribui
 - A remoção definitiva de dados será separada da desinstalação e exigirá confirmação.
 - O aplicativo deverá explicar a diferença entre remover o programa e remover os dados.
 
-# 15. Metrics and reports
+# 15. Dashboard
 
-Os relatórios do MVP devem responder:
+A dashboard do MVP deve responder:
 
 1. O que preciso fazer?
 2. O que concluí?
@@ -563,13 +562,10 @@ Os relatórios do MVP devem responder:
 - quantidade de tarefas concluídas;
 - quantidade de tarefas com planejamento perdido;
 - quantidade de tarefas com prazo vencido;
-- tempo total realizado no período;
-- tempo realizado por tarefa;
-- tempo realizado por categoria histórica;
-- comparação entre estimativa e tempo realizado;
-- histórico de conclusões por período.
+- tempo total realizado;
+- tarefa associada à sessão de trabalho ativa, quando houver.
 
-Os relatórios deverão permitir período selecionado e indicar claramente quando não houver registros. Nenhum gráfico poderá aparecer quebrado, vazio sem explicação ou depender de internet.
+A dashboard deverá indicar claramente quando não houver tarefas que precisem de atenção. Seleção de período, gráficos, tempo por tarefa ou categoria e comparação entre tempo planejado e realizado ficam fora do MVP.
 
 # 16. Risks, ambiguities, and pending decisions
 
@@ -605,8 +601,8 @@ O MVP será aceito quando atender aos critérios abaixo:
 - [ ] Uma tarefa principal não pode ser concluída com subtarefas incompletas.
 - [ ] Uma tarefa cujo dia passou nunca é reagendada silenciosamente.
 - [ ] Uma nota sem tarefa vinculada pode ser criada, editada, pesquisada e arquivada.
-- [ ] Um relatório sem dados mostra estado vazio útil.
-- [ ] Criar, editar, planejar, registrar tempo, pesquisar e consultar relatórios funciona sem internet.
+- [ ] Uma dashboard sem tarefas que precisem de atenção mostra estados vazios úteis.
+- [ ] Criar, editar, planejar, registrar tempo, pesquisar e consultar a dashboard funciona sem internet.
 - [ ] Os dados permanecem disponíveis depois de fechar e reabrir o aplicativo e reiniciar o computador.
 - [ ] Uma atualização do aplicativo preserva tarefas, notas, categorias, configurações e sessões.
 - [ ] O release pode ser instalado em outro computador sem instalar ferramentas de programação.
@@ -633,7 +629,7 @@ O MVP será aceito quando atender aos critérios abaixo:
 5. Validar a conclusão por clique e a persistência em SQLite.
 6. Definir o primeiro esquema SQLite e suas migrações.
 7. Implementar o fluxo de backlog, semana, subtarefas e sessões de trabalho.
-8. Implementar notas, busca, lixeira, relatórios e backups.
+8. Implementar notas, busca, dashboard, lixeira e backups.
 9. Empacotar o primeiro release Linux com `pyside6-deploy`.
 10. Validar instalação, atualização, restauração e desinstalação em uma instalação limpa.
 

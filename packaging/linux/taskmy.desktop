@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=taskMy
+Comment=Organize tasks, notes, and time locally
+Exec=taskmy
+TryExec=taskmy
+Icon=taskmy
+Terminal=false
+Categories=Office;
+Keywords=tasks;notes;planning;productivity;
+StartupWMClass=taskMy

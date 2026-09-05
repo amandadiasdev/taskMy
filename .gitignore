@@ -1,6 +1,11 @@
 # Local development dependencies and build output
 prototype/taskmy-ui/node_modules/
 prototype/taskmy-ui/dist/
+frontend/node_modules/
+frontend/dist/
+frontend/.test-dist/
+/dist/
+/deployment/
 
 # Python local environments and generated files
 .venv/
@@ -13,3 +18,5 @@ __pycache__/
 .idea/
 .vscode/
 *.log
+.pytest_cache/
+graphify-out/

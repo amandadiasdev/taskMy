@@ -1,0 +1,380 @@
+from __future__ import annotations
+
+import os
+import sqlite3
+from pathlib import Path
+
+
+LATEST_SCHEMA_VERSION = 10
+
+
+def default_database_path() -> Path:
+    data_home = os.environ.get("XDG_DATA_HOME")
+    base_directory = (
+        Path(data_home)
+        if data_home
+        else Path.home() / ".local" / "share"
+    )
+    return base_directory / "taskMy" / "taskmy.sqlite3"
+
+
+class SQLiteDatabase:
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def connect(self) -> sqlite3.Connection:
+        connection = sqlite3.connect(self.path)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        return connection
+
+    def initialize(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.connect() as connection:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS schema_migrations (
+                    version INTEGER PRIMARY KEY,
+                    applied_at TEXT NOT NULL
+                )
+                """
+            )
+            current_version = connection.execute(
+                "SELECT COALESCE(MAX(version), 0) FROM schema_migrations"
+            ).fetchone()[0]
+
+            if current_version > LATEST_SCHEMA_VERSION:
+                raise RuntimeError(
+                    "The database schema is newer than this application."
+                )
+
+            if current_version < 1:
+                self._apply_schema_v1(connection)
+                current_version = 1
+
+            if current_version < 2:
+                self._apply_schema_v2(connection)
+                current_version = 2
+
+            if current_version < 3:
+                self._apply_schema_v3(connection)
+                current_version = 3
+
+            if current_version < 4:
+                self._apply_schema_v4(connection)
+                current_version = 4
+
+            if current_version < 5:
+                self._apply_schema_v5(connection)
+                current_version = 5
+
+            if current_version < 6:
+                self._apply_schema_v6(connection)
+                current_version = 6
+
+            if current_version < 7:
+                self._apply_schema_v7(connection)
+                current_version = 7
+
+            if current_version < 8:
+                self._apply_schema_v8(connection)
+                current_version = 8
+
+            if current_version < 9:
+                self._apply_schema_v9(connection)
+                current_version = 9
+
+            if current_version < 10:
+                self._apply_schema_v10(connection)
+
+    @staticmethod
+    def _apply_schema_v1(connection: sqlite3.Connection) -> None:
+        connection.execute(
+            """
+            CREATE TABLE tasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+                status TEXT NOT NULL CHECK (
+                    status IN ('not_started', 'in_progress', 'completed')
+                ),
+                planned_date TEXT,
+                category TEXT,
+                category_color TEXT,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                completed_at TEXT
+            )
+            """
+        )
+
+        connection.execute(
+            """
+            CREATE TABLE subtasks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_id INTEGER NOT NULL,
+                title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+                completed INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0, 1)),
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
+            )
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO schema_migrations (version, applied_at)
+            VALUES (1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            """
+        )
+
+    @staticmethod
+    def _apply_schema_v2(connection: sqlite3.Connection) -> None:
+        connection.execute("ALTER TABLE tasks ADD COLUMN due_date TEXT")
+        connection.execute(
+            """
+            INSERT INTO schema_migrations (version, applied_at)
+            VALUES (2, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            """
+        )
+
+    @staticmethod
+    def _apply_schema_v3(connection: sqlite3.Connection) -> None:
+        connection.execute(
+            """
+            CREATE TABLE work_sessions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                task_id INTEGER NOT NULL,
+                started_at TEXT NOT NULL,
+                ended_at TEXT,
+                historical_category TEXT,
+                CHECK (ended_at IS NULL OR ended_at > started_at),
+                FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE RESTRICT
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE UNIQUE INDEX one_active_work_session
+            ON work_sessions ((1))
+            WHERE ended_at IS NULL
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO schema_migrations (version, applied_at)
+            VALUES (3, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            """
+        )
+
+    @staticmethod
+    def _apply_schema_v4(connection: sqlite3.Connection) -> None:
+        connection.execute(
+            """
+            CREATE TABLE categories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL COLLATE NOCASE
+                    CHECK (length(trim(name)) > 0)
+                    UNIQUE,
+                color TEXT NOT NULL,
+                archived INTEGER NOT NULL DEFAULT 0
+                    CHECK (archived IN (0, 1)),
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
+            ALTER TABLE tasks
+            ADD COLUMN category_id INTEGER
+                REFERENCES categories(id) ON DELETE RESTRICT
+            """
+        )
+        connection.execute(
+            "CREATE INDEX tasks_category_id ON tasks(category_id)"
+        )
+        connection.execute(
+            """
+            INSERT INTO categories (name, color, created_at, updated_at)
+            SELECT DISTINCT
+                category,
+                CASE
+                    WHEN upper(category_color) GLOB
+                        '#[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]'
+                    THEN upper(category_color)
+                    ELSE '#7A8B99'
+                END,
+                strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+                strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+            FROM tasks
+            WHERE category IS NOT NULL AND length(trim(category)) > 0
+            ON CONFLICT(name) DO NOTHING
+            """
+        )
+        connection.execute(
+            """
+            UPDATE tasks
+            SET
+                category_id = (
+                    SELECT categories.id
+                    FROM categories
+                    WHERE categories.name = tasks.category
+                ),
+                category = (
+                    SELECT categories.name
+                    FROM categories
+                    WHERE categories.name = tasks.category
+                ),
+                category_color = (
+                    SELECT categories.color
+                    FROM categories
+                    WHERE categories.name = tasks.category
+                )
+            WHERE category IS NOT NULL
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO schema_migrations (version, applied_at)
+            VALUES (4, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            """
+        )
+
+    @staticmethod
+    def _apply_schema_v5(connection: sqlite3.Connection) -> None:
+        connection.execute(
+            """
+            CREATE TABLE notes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+                content_markdown TEXT NOT NULL DEFAULT '',
+                category_id INTEGER,
+                task_id INTEGER,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (category_id)
+                    REFERENCES categories(id) ON DELETE RESTRICT,
+                FOREIGN KEY (task_id)
+                    REFERENCES tasks(id) ON DELETE SET NULL
+            )
+            """
+        )
+        connection.execute(
+            "CREATE INDEX notes_category_id ON notes(category_id)"
+        )
+        connection.execute(
+            "CREATE INDEX notes_task_id ON notes(task_id)"
+        )
+        connection.execute(
+            """
+            INSERT INTO schema_migrations (version, applied_at)
+            VALUES (5, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            """
+        )
+
+    @staticmethod
+    def _apply_schema_v6(connection: sqlite3.Connection) -> None:
+        connection.execute(
+            """
+            ALTER TABLE notes
+            ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0
+                CHECK (pinned IN (0, 1))
+            """
+        )
+        connection.execute(
+            """
+            ALTER TABLE notes
+            ADD COLUMN archived INTEGER NOT NULL DEFAULT 0
+                CHECK (archived IN (0, 1))
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO schema_migrations (version, applied_at)
+            VALUES (6, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            """
+        )
+
+    @staticmethod
+    def _apply_schema_v7(connection: sqlite3.Connection) -> None:
+        connection.execute(
+            "ALTER TABLE tasks ADD COLUMN description TEXT"
+        )
+        connection.execute(
+            """
+            ALTER TABLE tasks
+            ADD COLUMN priority TEXT
+                CHECK (priority IS NULL OR priority IN ('low', 'medium', 'high'))
+            """
+        )
+        connection.execute(
+            """
+            ALTER TABLE tasks
+            ADD COLUMN planned_time_minutes INTEGER
+                CHECK (
+                    planned_time_minutes IS NULL
+                    OR planned_time_minutes > 0
+                )
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO schema_migrations (version, applied_at)
+            VALUES (7, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            """
+        )
+
+    @staticmethod
+    def _apply_schema_v8(connection: sqlite3.Connection) -> None:
+        connection.execute("ALTER TABLE tasks ADD COLUMN trashed_at TEXT")
+        connection.execute("ALTER TABLE notes ADD COLUMN trashed_at TEXT")
+        connection.execute(
+            "CREATE INDEX tasks_trashed_at ON tasks(trashed_at)"
+        )
+        connection.execute(
+            "CREATE INDEX notes_trashed_at ON notes(trashed_at)"
+        )
+        connection.execute(
+            """
+            INSERT INTO schema_migrations (version, applied_at)
+            VALUES (8, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            """
+        )
+
+    @staticmethod
+    def _apply_schema_v9(connection: sqlite3.Connection) -> None:
+        connection.execute(
+            """
+            CREATE TABLE backup_settings (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                automatic_enabled INTEGER NOT NULL DEFAULT 1
+                    CHECK (automatic_enabled IN (0, 1)),
+                directory TEXT NOT NULL
+                    CHECK (length(trim(directory)) > 0),
+                installation_id TEXT NOT NULL
+                    CHECK (length(trim(installation_id)) > 0),
+                last_automatic_backup_at TEXT
+            )
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO schema_migrations (version, applied_at)
+            VALUES (9, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            """
+        )
+
+    @staticmethod
+    def _apply_schema_v10(connection: sqlite3.Connection) -> None:
+        connection.execute(
+            """
+            ALTER TABLE categories
+            ADD COLUMN emoji TEXT NOT NULL DEFAULT '📁'
+                CHECK (length(trim(emoji)) BETWEEN 1 AND 8)
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO schema_migrations (version, applied_at)
+            VALUES (10, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            """
+        )
