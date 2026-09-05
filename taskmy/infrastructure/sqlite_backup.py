@@ -366,6 +366,8 @@ class TaskMyBackupStore:
             required_tables.add("notes")
         if schema_version >= 9:
             required_tables.add("backup_settings")
+        if schema_version >= 11:
+            required_tables.add("appearance_settings")
 
         with sqlite3.connect(path) as connection:
             rows = connection.execute(

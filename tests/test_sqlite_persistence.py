@@ -112,8 +112,43 @@ class SQLitePersistenceTests(unittest.TestCase):
             self.assertIn("archived", note_columns)
             self.assertIn("trashed_at", note_columns)
             self.assertIn("backup_settings", tables)
+            self.assertIn("appearance_settings", tables)
             self.assertIn("emoji", category_columns)
-            self.assertEqual(version, 10)
+            self.assertEqual(version, 11)
+
+    def test_v11_migrates_an_existing_v10_database(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            database = SQLiteDatabase(Path(directory) / "taskmy.sqlite3")
+
+            database.path.parent.mkdir(parents=True, exist_ok=True)
+            with database.connect() as connection:
+                connection.execute(
+                    """
+                    CREATE TABLE schema_migrations (
+                        version INTEGER PRIMARY KEY,
+                        applied_at TEXT NOT NULL
+                    )
+                    """
+                )
+                connection.execute(
+                    """
+                    INSERT INTO schema_migrations (version, applied_at)
+                    VALUES (10, '2026-09-05T00:00:00Z')
+                    """
+                )
+
+            database.initialize()
+
+            with database.connect() as connection:
+                version = connection.execute(
+                    "SELECT MAX(version) FROM schema_migrations"
+                ).fetchone()[0]
+                settings = connection.execute(
+                    "SELECT theme FROM appearance_settings WHERE id = 1"
+                ).fetchone()
+
+            self.assertEqual(version, 11)
+            self.assertEqual(settings["theme"], "light")
 
     def test_category_migration_handles_a_legacy_non_hex_color(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

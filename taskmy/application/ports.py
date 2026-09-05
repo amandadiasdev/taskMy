@@ -10,6 +10,7 @@ from taskmy.domain.backup import (
     BackupManifest,
     BackupSettings,
 )
+from taskmy.domain.appearance import AppearanceSettings
 from taskmy.domain.category import Category
 from taskmy.domain.note import Note
 from taskmy.domain.task import Task
@@ -37,6 +38,16 @@ class BackupSettingsRepository(Protocol):
         ...
 
     def save(self, settings: BackupSettings) -> BackupSettings:
+        ...
+
+
+class AppearanceSettingsRepository(Protocol):
+    """Seam for persisted application appearance preferences."""
+
+    def get(self) -> AppearanceSettings:
+        ...
+
+    def save(self, settings: AppearanceSettings) -> AppearanceSettings:
         ...
 
 

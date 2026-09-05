@@ -11,12 +11,15 @@ import { createRoot } from 'react-dom/client';
 import brandLogo from '../../BrandKit/taskmy.png';
 import {
   callBridge,
+  connectAppearanceBridge,
   connectBackupBridge,
   connectBridge,
   connectDashboardBridge,
   connectNoteBridge,
   connectSearchBridge,
   connectTrashBridge,
+  type AppearanceBridge,
+  type AppearanceSettings,
   type BackupBridge,
   type Category,
   type Dashboard,
@@ -25,6 +28,7 @@ import {
   type SearchBridge,
   type SearchResult,
   type TaskBridge,
+  type Theme,
   type TrashBridge,
   type TrashItem,
 } from './bridge';
@@ -127,6 +131,9 @@ function App() {
   const [searchBridge, setSearchBridge] = useState<SearchBridge | null>(null);
   const [trashBridge, setTrashBridge] = useState<TrashBridge | null>(null);
   const [backupBridge, setBackupBridge] = useState<BackupBridge | null>(null);
+  const [appearanceBridge, setAppearanceBridge] =
+    useState<AppearanceBridge | null>(null);
+  const [theme, setTheme] = useState<Theme>('light');
   const [activeView, setActiveView] = useState<
     'dashboard' | 'week' | 'notes' | 'trash' | 'settings' | 'search'
   >('dashboard');
@@ -334,6 +341,41 @@ function App() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+
+    void connectAppearanceBridge()
+      .then(async (connectedBridge) => {
+        if (!active) return;
+        setAppearanceBridge(connectedBridge);
+        const response = await callBridge<{ settings: AppearanceSettings }>(
+          connectedBridge.get_settings,
+        );
+        if (!active) return;
+        if (response.ok) {
+          setTheme(response.settings.theme);
+          return;
+        }
+        setBridgeError(response.error.message);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setBridgeError(
+          error instanceof Error
+            ? error.message
+            : 'A ponte de aparência não está disponível.',
+        );
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  useEffect(() => {
     void loadTasks();
   }, [loadTasks]);
 
@@ -352,6 +394,37 @@ function App() {
       void loadTrash();
     }
   }, [activeView, loadTrash]);
+
+  async function handleThemeChange(nextTheme: Theme) {
+    if (nextTheme === theme) return;
+    if (!appearanceBridge) {
+      setBridgeError('As preferências de aparência ainda não estão disponíveis.');
+      return;
+    }
+
+    const previousTheme = theme;
+    setTheme(nextTheme);
+    try {
+      const response = await callBridge<{ settings: AppearanceSettings }>(
+        appearanceBridge.update_theme,
+        nextTheme,
+      );
+      if (!response.ok) {
+        setTheme(previousTheme);
+        setBridgeError(response.error.message);
+        return;
+      }
+      setTheme(response.settings.theme);
+      setBridgeError('');
+    } catch (error) {
+      setTheme(previousTheme);
+      setBridgeError(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível salvar o tema escolhido.',
+      );
+    }
+  }
 
   function replaceTask(updatedTask: Task) {
     setTasks((current) =>
@@ -999,6 +1072,9 @@ function App() {
       ) : activeView === 'settings' ? (
         <SettingsPage
           bridge={backupBridge}
+          theme={theme}
+          appearanceAvailable={appearanceBridge !== null}
+          onThemeChange={handleThemeChange}
           categories={categories}
           onCreateCategory={handleCreateCategory}
           onUpdateCategory={handleUpdateCategory}
