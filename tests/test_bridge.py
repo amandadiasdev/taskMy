@@ -193,6 +193,35 @@ class TaskBridgeIntegrationTests(unittest.TestCase):
         self.assertEqual(restored_task.category, "Research")
         self.assertEqual(restored_task.category_color, "#2EC4B6")
 
+    def test_bridge_persists_category_emoji_when_renamed(self) -> None:
+        created = json.loads(
+            self.bridge.create_category("University", "#6C63FF", "🎓")
+        )
+
+        updated = json.loads(
+            self.bridge.update_category(
+                created["category"]["id"],
+                "Research",
+                "#2EC4B6",
+                "🔬",
+            )
+        )
+        reopened_repository = SQLiteTaskRepository(
+            SQLiteDatabase(self.database_path)
+        )
+        restored = reopened_repository.get_category(
+            created["category"]["id"]
+        )
+
+        self.assertTrue(created["ok"])
+        self.assertEqual(created["category"]["emoji"], "🎓")
+        self.assertTrue(updated["ok"])
+        self.assertEqual(updated["category"]["name"], "Research")
+        self.assertEqual(updated["category"]["emoji"], "🔬")
+        self.assertIsNotNone(restored)
+        self.assertEqual(restored.name, "Research")
+        self.assertEqual(restored.emoji, "🔬")
+
     def test_bridge_rejects_a_duplicate_category_name(self) -> None:
         first = json.loads(
             self.bridge.create_category("University", "#6C63FF")

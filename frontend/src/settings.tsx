@@ -7,7 +7,20 @@ import {
   type BackupManifest,
   type BackupRestoration,
   type BackupSettings,
+  type Category,
 } from './bridge';
+
+type CategorySettingsProps = {
+  categories: Category[];
+  onCreate: (name: string, color: string, emoji: string) => Promise<boolean>;
+  onUpdate: (
+    categoryId: number,
+    name: string,
+    color: string,
+    emoji: string,
+  ) => Promise<boolean>;
+  onArchive: (categoryId: number) => Promise<boolean>;
+};
 
 function formatDateTime(value: string | null): string {
   if (!value) return 'Ainda não realizado';
@@ -17,7 +30,151 @@ function formatDateTime(value: string | null): string {
   }).format(new Date(value));
 }
 
-export function SettingsPage({ bridge }: { bridge: BackupBridge | null }) {
+function CategorySettings({
+  categories,
+  onCreate,
+  onUpdate,
+  onArchive,
+}: CategorySettingsProps) {
+  const [name, setName] = useState('');
+  const [color, setColor] = useState('#7A8B99');
+  const [emoji, setEmoji] = useState('📁');
+  const [editingId, setEditingId] = useState<number | null>(null);
+
+  function beginEdit(category: Category) {
+    setEditingId(category.id);
+    setName(category.name);
+    setColor(category.color);
+    setEmoji(category.emoji);
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setName('');
+    setColor('#7A8B99');
+    setEmoji('📁');
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const succeeded =
+      editingId === null
+        ? await onCreate(name, color, emoji)
+        : await onUpdate(editingId, name, color, emoji);
+    if (succeeded) cancelEdit();
+  }
+
+  async function handleArchive(category: Category) {
+    if (!window.confirm(`Arquivar a categoria ${category.name}?`)) return;
+    await onArchive(category.id);
+    if (editingId === category.id) cancelEdit();
+  }
+
+  return (
+    <section
+      className="settings-card category-settings"
+      aria-labelledby="category-settings-title"
+    >
+      <div className="settings-card-heading">
+        <div>
+          <p className="eyebrow">ORGANIZAÇÃO</p>
+          <h2 id="category-settings-title">Categorias e labels</h2>
+        </div>
+        {editingId !== null && (
+          <button className="text-button" type="button" onClick={cancelEdit}>
+            Cancelar edição
+          </button>
+        )}
+      </div>
+      <p className="settings-description">
+        Use uma categoria principal para organizar tarefas e notas. Categorias
+        arquivadas permanecem no histórico, mas deixam de aparecer em novos itens.
+      </p>
+
+      <form className="category-settings-form" onSubmit={handleSubmit}>
+        <label htmlFor="category-name">
+          <span>Nome</span>
+          <input
+            id="category-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Nova categoria"
+          />
+        </label>
+        <label htmlFor="category-color">
+          <span>Cor</span>
+          <input
+            id="category-color"
+            type="color"
+            value={color}
+            onChange={(event) => setColor(event.target.value)}
+          />
+        </label>
+        <label htmlFor="category-emoji">
+          <span>Emoji</span>
+          <input
+            id="category-emoji"
+            className="category-emoji-input"
+            value={emoji}
+            maxLength={8}
+            onChange={(event) => setEmoji(event.target.value)}
+            placeholder="📁"
+            aria-label="Emoji da categoria"
+          />
+        </label>
+        <button className="primary-button" type="submit">
+          {editingId === null ? 'Adicionar categoria' : 'Salvar categoria'}
+        </button>
+      </form>
+
+      <ul className="category-settings-list">
+        {categories.map((category) => (
+          <li key={category.id}>
+            <span className="category-settings-name">
+              <span className="category-settings-emoji" aria-hidden="true">
+                {category.emoji}
+              </span>
+              <span
+                className="category-swatch"
+                style={{ backgroundColor: category.color }}
+                aria-hidden="true"
+              />
+              <strong>{category.name}</strong>
+            </span>
+            <span className="category-settings-actions">
+              <button type="button" onClick={() => beginEdit(category)}>
+                Editar
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleArchive(category)}
+              >
+                Arquivar
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {categories.length === 0 && (
+        <p className="category-empty">Nenhuma categoria ativa.</p>
+      )}
+    </section>
+  );
+}
+
+export function SettingsPage({
+  bridge,
+  categories,
+  onCreateCategory,
+  onUpdateCategory,
+  onArchiveCategory,
+}: {
+  bridge: BackupBridge | null;
+  categories: Category[];
+  onCreateCategory: CategorySettingsProps['onCreate'];
+  onUpdateCategory: CategorySettingsProps['onUpdate'];
+  onArchiveCategory: CategorySettingsProps['onArchive'];
+}) {
   const [settings, setSettings] = useState<BackupSettings | null>(null);
   const [automaticEnabled, setAutomaticEnabled] = useState(true);
   const [directory, setDirectory] = useState('');
@@ -196,10 +353,10 @@ export function SettingsPage({ bridge }: { bridge: BackupBridge | null }) {
     >
       <header className="page-header settings-header">
         <div>
-          <p className="eyebrow">DADOS LOCAIS</p>
-          <h1 id="settings-title">Backups</h1>
+          <p className="eyebrow">PREFERÊNCIAS DO APLICATIVO</p>
+          <h1 id="settings-title">Configurações</h1>
           <p>
-            Proteja a base local com cópias automáticas e backups manuais.
+            Organize categorias e controle como os dados locais são protegidos.
           </p>
         </div>
       </header>
@@ -211,76 +368,82 @@ export function SettingsPage({ bridge }: { bridge: BackupBridge | null }) {
       ) : (
         <div className="settings-layout">
           <div className="settings-main">
+            <CategorySettings
+              categories={categories}
+              onCreate={onCreateCategory}
+              onUpdate={onUpdateCategory}
+              onArchive={onArchiveCategory}
+            />
             <form className="settings-card" onSubmit={handleSave}>
-            <div className="settings-card-heading">
-              <div>
-                <p className="eyebrow">BACKUP AUTOMÁTICO</p>
-                <h2>Cópia semanal</h2>
+              <div className="settings-card-heading">
+                <div>
+                  <p className="eyebrow">BACKUP AUTOMÁTICO</p>
+                  <h2>Cópia semanal</h2>
+                </div>
+                <label className="backup-switch">
+                  <input
+                    type="checkbox"
+                    checked={automaticEnabled}
+                    onChange={(event) =>
+                      setAutomaticEnabled(event.target.checked)
+                    }
+                    disabled={!bridge}
+                  />
+                  <span>{automaticEnabled ? 'Ativado' : 'Desativado'}</span>
+                </label>
               </div>
-              <label className="backup-switch">
+
+              <p className="settings-description">
+                O taskMy verifica o último backup ao abrir e enquanto permanece
+                em execução. Com o aplicativo fechado, nenhuma tarefa fica
+                rodando em segundo plano.
+              </p>
+
+              <label className="backup-directory" htmlFor="backup-directory">
+                <span>Pasta dos backups</span>
                 <input
-                  type="checkbox"
-                  checked={automaticEnabled}
-                  onChange={(event) =>
-                    setAutomaticEnabled(event.target.checked)
-                  }
+                  id="backup-directory"
+                  value={directory}
+                  onChange={(event) => setDirectory(event.target.value)}
+                  placeholder="/caminho/para/backups"
                   disabled={!bridge}
                 />
-                <span>{automaticEnabled ? 'Ativado' : 'Desativado'}</span>
               </label>
-            </div>
 
-            <p className="settings-description">
-              O taskMy verifica o último backup ao abrir e enquanto permanece
-              em execução. Com o aplicativo fechado, nenhuma tarefa fica
-              rodando em segundo plano.
-            </p>
-
-            <label className="backup-directory" htmlFor="backup-directory">
-              <span>Pasta dos backups</span>
-              <input
-                id="backup-directory"
-                value={directory}
-                onChange={(event) => setDirectory(event.target.value)}
-                placeholder="/caminho/para/backups"
-                disabled={!bridge}
-              />
-            </label>
-
-            <div className="backup-policy" aria-label="Política de backup">
-              <div>
-                <strong>{settings?.intervalDays ?? 7} dias</strong>
-                <span>entre backups</span>
+              <div className="backup-policy" aria-label="Política de backup">
+                <div>
+                  <strong>{settings?.intervalDays ?? 7} dias</strong>
+                  <span>entre backups</span>
+                </div>
+                <div>
+                  <strong>{settings?.retentionCount ?? 8}</strong>
+                  <span>cópias automáticas</span>
+                </div>
+                <div>
+                  <strong>
+                    {formatDateTime(settings?.lastAutomaticBackupAt ?? null)}
+                  </strong>
+                  <span>último automático</span>
+                </div>
               </div>
-              <div>
-                <strong>{settings?.retentionCount ?? 8}</strong>
-                <span>cópias automáticas</span>
-              </div>
-              <div>
-                <strong>
-                  {formatDateTime(settings?.lastAutomaticBackupAt ?? null)}
-                </strong>
-                <span>último automático</span>
-              </div>
-            </div>
 
-            <div className="settings-actions">
-              <button
-                className="secondary-button"
-                type="button"
-                onClick={() => void handleCreateBackup()}
-                disabled={!bridge || creating}
-              >
-                {creating ? 'Criando...' : 'Criar backup agora'}
-              </button>
-              <button
-                className="primary-button"
-                type="submit"
-                disabled={!bridge || saving}
-              >
-                {saving ? 'Salvando...' : 'Salvar configurações'}
-              </button>
-            </div>
+              <div className="settings-actions">
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() => void handleCreateBackup()}
+                  disabled={!bridge || creating}
+                >
+                  {creating ? 'Criando...' : 'Criar backup agora'}
+                </button>
+                <button
+                  className="primary-button"
+                  type="submit"
+                  disabled={!bridge || saving}
+                >
+                  {saving ? 'Salvando...' : 'Salvar configurações'}
+                </button>
+              </div>
             </form>
 
             <section

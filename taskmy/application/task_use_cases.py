@@ -36,6 +36,7 @@ class CategoryView:
     id: int
     name: str
     color: str
+    emoji: str
     archived: bool
 
     @classmethod
@@ -44,6 +45,7 @@ class CategoryView:
             id=category.id,
             name=category.name,
             color=category.color,
+            emoji=category.emoji,
             archived=category.archived,
         )
 
@@ -52,6 +54,7 @@ class CategoryView:
             "id": self.id,
             "name": self.name,
             "color": self.color,
+            "emoji": self.emoji,
             "archived": self.archived,
         }
 
@@ -60,9 +63,14 @@ class CreateCategory:
     def __init__(self, category_repository: CategoryRepository) -> None:
         self._category_repository = category_repository
 
-    def execute(self, name: str, color: str) -> CategoryView:
+    def execute(
+        self,
+        name: str,
+        color: str,
+        emoji: str = "📁",
+    ) -> CategoryView:
         return CategoryView.from_category(
-            self._category_repository.create_category(name, color)
+            self._category_repository.create_category(name, color, emoji)
         )
 
 
@@ -81,11 +89,18 @@ class UpdateCategory:
     def __init__(self, category_repository: CategoryRepository) -> None:
         self._category_repository = category_repository
 
-    def execute(self, category_id: int, name: str, color: str) -> CategoryView:
+    def execute(
+        self,
+        category_id: int,
+        name: str,
+        color: str,
+        emoji: str = "📁",
+    ) -> CategoryView:
         category = self._category_repository.update_category(
             category_id,
             name,
             color,
+            emoji,
         )
         if category is None:
             raise CategoryNotFound(

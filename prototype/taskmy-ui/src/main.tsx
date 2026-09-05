@@ -196,7 +196,7 @@ function VariantA({ tasks, onSelectTask, onToggleTask, completed }: LayoutProps 
       <div className="page-content">
         <header className="page-header">
           <div><p className="eyebrow">// 02 a 08 de setembro</p><h1>Minha semana</h1></div>
-          <button className="primary-button">+ Capturar</button>
+          <button className="primary-button">+ Adicionar</button>
         </header>
         <div className="week-toolbar"><button>‹</button><strong>Semana 36</strong><button>›</button><span className="spacer" /><span className="timer-pill">◷ 00:35 em andamento</span></div>
         <div className="activity-strip" aria-label="Atividade recente"><span className="activity-prompt">›</span><span className="activity-ok">●</span><span>última sessão registrada</span><strong>Segurança · 35 min</strong></div>

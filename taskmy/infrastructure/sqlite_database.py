@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 
 
-LATEST_SCHEMA_VERSION = 9
+LATEST_SCHEMA_VERSION = 10
 
 
 def default_database_path() -> Path:
@@ -82,6 +82,10 @@ class SQLiteDatabase:
 
             if current_version < 9:
                 self._apply_schema_v9(connection)
+                current_version = 9
+
+            if current_version < 10:
+                self._apply_schema_v10(connection)
 
     @staticmethod
     def _apply_schema_v1(connection: sqlite3.Connection) -> None:
@@ -356,5 +360,21 @@ class SQLiteDatabase:
             """
             INSERT INTO schema_migrations (version, applied_at)
             VALUES (9, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+            """
+        )
+
+    @staticmethod
+    def _apply_schema_v10(connection: sqlite3.Connection) -> None:
+        connection.execute(
+            """
+            ALTER TABLE categories
+            ADD COLUMN emoji TEXT NOT NULL DEFAULT '📁'
+                CHECK (length(trim(emoji)) BETWEEN 1 AND 8)
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO schema_migrations (version, applied_at)
+            VALUES (10, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
             """
         )

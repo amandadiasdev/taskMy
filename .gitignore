@@ -3,6 +3,7 @@ prototype/taskmy-ui/node_modules/
 prototype/taskmy-ui/dist/
 frontend/node_modules/
 frontend/dist/
+frontend/.test-dist/
 /dist/
 /deployment/
 

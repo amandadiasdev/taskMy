@@ -85,6 +85,12 @@ class SQLitePersistenceTests(unittest.TestCase):
                     row["name"]
                     for row in connection.execute("PRAGMA table_info(notes)")
                 }
+                category_columns = {
+                    row["name"]
+                    for row in connection.execute(
+                        "PRAGMA table_info(categories)"
+                    )
+                }
                 tables = {
                     row["name"]
                     for row in connection.execute(
@@ -106,7 +112,8 @@ class SQLitePersistenceTests(unittest.TestCase):
             self.assertIn("archived", note_columns)
             self.assertIn("trashed_at", note_columns)
             self.assertIn("backup_settings", tables)
-            self.assertEqual(version, 9)
+            self.assertIn("emoji", category_columns)
+            self.assertEqual(version, 10)
 
     def test_category_migration_handles_a_legacy_non_hex_color(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -144,8 +151,11 @@ class SQLitePersistenceTests(unittest.TestCase):
             task = repository.get(1)
 
             self.assertIsNotNone(task)
+            category = repository.get_category(task.category_id)
             self.assertEqual(task.category, "Legacy")
             self.assertEqual(task.category_color, "#7A8B99")
+            self.assertIsNotNone(category)
+            self.assertEqual(category.emoji, "📁")
 
     def test_work_session_duration_survives_a_new_repository_instance(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

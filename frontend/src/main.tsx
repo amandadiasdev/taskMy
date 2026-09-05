@@ -93,9 +93,20 @@ function addDays(value: Date, amount: number): string {
 
 function formatDate(value: Date): string {
   return new Intl.DateTimeFormat('pt-BR', {
-    day: '2-digit',
+    day: 'numeric',
     month: 'long',
   }).format(value);
+}
+
+function formatWeekRange(weekStart: Date): string {
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekEnd.getDate() + 5);
+  return `${formatDate(weekStart)} a ${formatDate(weekEnd)}`;
+}
+
+function formatShortDate(value: string): string {
+  const [, month, day] = value.split('-');
+  return `${day}/${month}`;
 }
 
 function formatDuration(totalSeconds: number): string {
@@ -375,6 +386,7 @@ function App() {
   async function handleCreateCategory(
     name: string,
     color: string,
+    emoji: string,
   ): Promise<boolean> {
     if (!bridge) return false;
 
@@ -382,6 +394,7 @@ function App() {
       bridge.create_category,
       name,
       color,
+      emoji,
     );
     if (!response.ok) {
       setNotice(response.error.message);
@@ -397,6 +410,7 @@ function App() {
     categoryId: number,
     name: string,
     color: string,
+    emoji: string,
   ): Promise<boolean> {
     if (!bridge) return false;
 
@@ -405,6 +419,7 @@ function App() {
       categoryId,
       name,
       color,
+      emoji,
     );
     if (!response.ok) {
       setNotice(response.error.message);
@@ -796,12 +811,6 @@ function App() {
             </button>
           </div>
         </form>
-        <CategoryManager
-          categories={categories}
-          onCreate={handleCreateCategory}
-          onUpdate={handleUpdateCategory}
-          onArchive={handleArchiveCategory}
-        />
         <div className="sidebar-footer">
           <div className="mini-stat">
             <strong>{sidebarCompletedCount}</strong>
@@ -824,8 +833,8 @@ function App() {
       <section className="page-content" id="week">
         <header className="page-header">
           <div>
-            <p className="eyebrow">
-              SEMANA DE {formatDate(weekStart).toUpperCase()}
+            <p className="eyebrow week-range-label">
+              SEMANA DE {formatWeekRange(weekStart).toUpperCase()}
             </p>
             <h1>Minha semana</h1>
           </div>
@@ -841,13 +850,12 @@ function App() {
               disabled={!bridge}
             />
             <button className="primary-button" type="submit" disabled={!bridge}>
-              + Capturar
+              + Adicionar
             </button>
           </form>
         </header>
 
         <div className="week-toolbar">
-          <strong>{formatDate(weekStart)}</strong>
           <span className="spacer" />
           <label className="category-filter" htmlFor="category-filter">
             <span>Filtrar</span>
@@ -863,7 +871,7 @@ function App() {
               <option value="">Todas as categorias</option>
               {categories.map((category) => (
                 <option key={category.id} value={category.id}>
-                  {category.name}
+                  {category.emoji} {category.name}
                 </option>
               ))}
             </select>
@@ -897,9 +905,14 @@ function App() {
                 onDrop={(event) => void handleDrop(event, column.plannedDate)}
               >
                 <div className="column-title">
-                  <div>
+                  <div className="column-day">
                     <span className="day-dot" aria-hidden="true" />
-                    <strong>{column.label}</strong>
+                    <div className="column-day-label">
+                      <strong>{column.label}</strong>
+                      {column.plannedDate && (
+                        <span>{formatShortDate(column.plannedDate)}</span>
+                      )}
+                    </div>
                   </div>
                   <span>{columnTasks.length}</span>
                 </div>
@@ -908,6 +921,7 @@ function App() {
                     <TaskCard
                       key={task.id}
                       task={task}
+                      categories={categories}
                       selected={selectedTaskId === task.id}
                       onSelect={setSelectedTaskId}
                       onToggle={handleToggleTask}
@@ -973,7 +987,13 @@ function App() {
           onRestore={(item) => void handleRestoreTrashItem(item)}
         />
       ) : activeView === 'settings' ? (
-        <SettingsPage bridge={backupBridge} />
+        <SettingsPage
+          bridge={backupBridge}
+          categories={categories}
+          onCreateCategory={handleCreateCategory}
+          onUpdateCategory={handleUpdateCategory}
+          onArchiveCategory={handleArchiveCategory}
+        />
       ) : (
         <section className="page-content">
           <GlobalSearchPage
@@ -1006,17 +1026,22 @@ function App() {
 
 function TaskCard({
   task,
+  categories,
   selected,
   onSelect,
   onToggle,
   onDragStart,
 }: {
   task: Task;
+  categories: Category[];
   selected: boolean;
   onSelect: (id: number) => void;
   onToggle: (id: number) => void;
   onDragStart: (event: DragEvent<HTMLElement>, taskId: number) => void;
 }) {
+  const categoryEmoji = categories.find(
+    (category) => category.id === task.categoryId,
+  )?.emoji;
   const statusLabel =
     task.status === 'completed'
       ? 'Concluída'
@@ -1080,6 +1105,7 @@ function TaskCard({
             style={{ backgroundColor: task.categoryColor ?? '#7A8B99' }}
             aria-hidden="true"
           />
+          <span aria-hidden="true">{categoryEmoji ?? '📁'}</span>
           {task.category}
         </span>
       )}
@@ -1305,7 +1331,7 @@ function TaskDetails({
               )}
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
-                {category.name}
+                {category.emoji} {category.name}
               </option>
             ))}
           </select>
@@ -1419,118 +1445,6 @@ function TaskDetails({
           </button>
         </form>
       </div>
-    </section>
-  );
-}
-
-function CategoryManager({
-  categories,
-  onCreate,
-  onUpdate,
-  onArchive,
-}: {
-  categories: Category[];
-  onCreate: (name: string, color: string) => Promise<boolean>;
-  onUpdate: (
-    categoryId: number,
-    name: string,
-    color: string,
-  ) => Promise<boolean>;
-  onArchive: (categoryId: number) => Promise<boolean>;
-}) {
-  const [name, setName] = useState('');
-  const [color, setColor] = useState('#7A8B99');
-  const [editingId, setEditingId] = useState<number | null>(null);
-
-  function beginEdit(category: Category) {
-    setEditingId(category.id);
-    setName(category.name);
-    setColor(category.color);
-  }
-
-  function cancelEdit() {
-    setEditingId(null);
-    setName('');
-    setColor('#7A8B99');
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const succeeded =
-      editingId === null
-        ? await onCreate(name, color)
-        : await onUpdate(editingId, name, color);
-    if (succeeded) {
-      cancelEdit();
-    }
-  }
-
-  async function handleArchive(category: Category) {
-    if (!window.confirm(`Arquivar a categoria ${category.name}?`)) return;
-    await onArchive(category.id);
-    if (editingId === category.id) {
-      cancelEdit();
-    }
-  }
-
-  return (
-    <section className="category-manager" aria-labelledby="category-title">
-      <div className="category-manager-heading">
-        <strong id="category-title">Categorias</strong>
-        {editingId !== null && (
-          <button type="button" onClick={cancelEdit}>
-            Cancelar
-          </button>
-        )}
-      </div>
-      <form className="category-form" onSubmit={handleSubmit}>
-        <label htmlFor="category-name" className="sr-only">
-          Nome da categoria
-        </label>
-        <input
-          id="category-name"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          placeholder="Nova categoria"
-        />
-        <label htmlFor="category-color" className="sr-only">
-          Cor da categoria
-        </label>
-        <input
-          id="category-color"
-          type="color"
-          value={color}
-          onChange={(event) => setColor(event.target.value)}
-        />
-        <button className="category-submit" type="submit">
-          {editingId === null ? 'Adicionar' : 'Salvar'}
-        </button>
-      </form>
-      <ul className="category-list">
-        {categories.map((category) => (
-          <li key={category.id} className="category-row">
-            <span className="category-row-name">
-              <span
-                className="category-swatch"
-                style={{ backgroundColor: category.color }}
-                aria-hidden="true"
-              />
-              {category.name}
-            </span>
-            <span className="category-actions">
-              <button type="button" onClick={() => beginEdit(category)}>
-                Editar
-              </button>
-              <button type="button" onClick={() => void handleArchive(category)}>
-                Arquivar
-              </button>
-            </span>
-          </li>
-        ))}
-      </ul>
-      {categories.length === 0 && (
-        <p className="category-empty">Nenhuma categoria ativa.</p>
-      )}
     </section>
   );
 }

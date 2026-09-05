@@ -82,28 +82,28 @@ export function DashboardPage({
         <>
           <section className="dashboard-metrics" aria-label="Resumo das tarefas">
             <article className="metric-card is-pending">
-              <span className="metric-icon" aria-hidden="true">○</span>
+              <span className="metric-icon" aria-hidden="true">⏳</span>
               <div>
                 <span>Pendentes</span>
                 <strong>{dashboard.pendingTasks}</strong>
               </div>
             </article>
             <article className="metric-card is-completed">
-              <span className="metric-icon" aria-hidden="true">✓</span>
+              <span className="metric-icon" aria-hidden="true">✅</span>
               <div>
                 <span>Concluídas</span>
                 <strong>{dashboard.completedTasks}</strong>
               </div>
             </article>
             <article className="metric-card is-time">
-              <span className="metric-icon" aria-hidden="true">◷</span>
+              <span className="metric-icon" aria-hidden="true">⏱️</span>
               <div>
                 <span>Tempo realizado</span>
                 <strong>{formatDuration(dashboard.totalActualTimeSeconds)}</strong>
               </div>
             </article>
             <article className="metric-card is-active">
-              <span className="metric-icon" aria-hidden="true">▶</span>
+              <span className="metric-icon" aria-hidden="true">▶️</span>
               <div>
                 <span>Sessão atual</span>
                 <strong>{dashboard.activeTask ? 'Em andamento' : 'Nenhuma'}</strong>

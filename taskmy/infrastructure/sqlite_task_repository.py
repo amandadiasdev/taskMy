@@ -42,8 +42,13 @@ class SQLiteTaskRepository:
             created_at=created_at,
         )
 
-    def create_category(self, name: str, color: str) -> Category:
-        category = Category.create(name, color)
+    def create_category(
+        self,
+        name: str,
+        color: str,
+        emoji: str = "📁",
+    ) -> Category:
+        category = Category.create(name, color, emoji)
         created_at = category.created_at or datetime.now(timezone.utc)
         updated_at = category.updated_at or created_at
         try:
@@ -51,13 +56,14 @@ class SQLiteTaskRepository:
                 cursor = connection.execute(
                     """
                     INSERT INTO categories (
-                        name, color, created_at, updated_at
+                        name, color, emoji, created_at, updated_at
                     )
-                    VALUES (?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?)
                     """,
                     (
                         category.name,
                         category.color,
+                        category.emoji,
                         created_at.isoformat(),
                         updated_at.isoformat(),
                     ),
@@ -70,6 +76,7 @@ class SQLiteTaskRepository:
             id=int(cursor.lastrowid),
             name=category.name,
             color=category.color,
+            emoji=category.emoji,
             created_at=created_at,
             updated_at=updated_at,
         )
@@ -103,23 +110,27 @@ class SQLiteTaskRepository:
         category_id: int,
         name: str,
         color: str,
+        emoji: str = "📁",
     ) -> Category | None:
         category = self.get_category(category_id)
         if category is None:
             return None
 
-        updated_category = category.rename(name).recolor(color)
+        updated_category = (
+            category.rename(name).recolor(color).change_emoji(emoji)
+        )
         try:
             with self._database.connect() as connection:
                 connection.execute(
                     """
                     UPDATE categories
-                    SET name = ?, color = ?, updated_at = ?
+                    SET name = ?, color = ?, emoji = ?, updated_at = ?
                     WHERE id = ?
                     """,
                     (
                         updated_category.name,
                         updated_category.color,
+                        updated_category.emoji,
                         updated_category.updated_at.isoformat(),
                         category_id,
                     ),
@@ -564,6 +575,7 @@ class SQLiteTaskRepository:
             id=row["id"],
             name=row["name"],
             color=row["color"],
+            emoji=row["emoji"],
             archived=bool(row["archived"]),
             created_at=_parse_datetime(row["created_at"]),
             updated_at=_parse_datetime(row["updated_at"]),

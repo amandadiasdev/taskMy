@@ -1,6 +1,11 @@
 import unittest
 
-from taskmy.domain.category import Category, EmptyCategoryName, InvalidCategoryColor
+from taskmy.domain.category import (
+    Category,
+    EmptyCategoryName,
+    InvalidCategoryColor,
+    InvalidCategoryEmoji,
+)
 
 
 class CategoryDomainTests(unittest.TestCase):
@@ -9,7 +14,16 @@ class CategoryDomainTests(unittest.TestCase):
 
         self.assertEqual(category.name, "University")
         self.assertEqual(category.color, "#6C63FF")
+        self.assertEqual(category.emoji, "📁")
         self.assertFalse(category.archived)
+
+    def test_category_emoji_can_be_changed(self) -> None:
+        category = Category.create("University", "#6C63FF", "🎓")
+
+        updated = category.change_emoji("🔬")
+
+        self.assertEqual(category.emoji, "🎓")
+        self.assertEqual(updated.emoji, "🔬")
 
     def test_category_rejects_an_empty_name(self) -> None:
         with self.assertRaises(EmptyCategoryName):
@@ -19,6 +33,10 @@ class CategoryDomainTests(unittest.TestCase):
         with self.assertRaises(InvalidCategoryColor):
             Category.create("University", "blue")
 
+    def test_category_rejects_an_empty_emoji(self) -> None:
+        with self.assertRaises(InvalidCategoryEmoji):
+            Category.create("University", "#6C63FF", "  ")
+
     def test_category_can_be_archived_without_losing_its_data(self) -> None:
         category = Category.create("University", "#6C63FF")
 
@@ -27,6 +45,7 @@ class CategoryDomainTests(unittest.TestCase):
         self.assertTrue(archived_category.archived)
         self.assertEqual(archived_category.name, "University")
         self.assertEqual(archived_category.color, "#6C63FF")
+        self.assertEqual(archived_category.emoji, "📁")
 
 
 if __name__ == "__main__":

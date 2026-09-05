@@ -131,7 +131,12 @@ class NoteTrashRepository(Protocol):
 class CategoryRepository(Protocol):
     """Small seam used by category use cases to access persisted categories."""
 
-    def create_category(self, name: str, color: str) -> Category:
+    def create_category(
+        self,
+        name: str,
+        color: str,
+        emoji: str = "📁",
+    ) -> Category:
         ...
 
     def get_category(self, category_id: int) -> Category | None:
@@ -145,6 +150,7 @@ class CategoryRepository(Protocol):
         category_id: int,
         name: str,
         color: str,
+        emoji: str = "📁",
     ) -> Category | None:
         ...
 

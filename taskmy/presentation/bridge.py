@@ -37,6 +37,7 @@ from taskmy.domain.category import (
     DuplicateCategoryName,
     EmptyCategoryName,
     InvalidCategoryColor,
+    InvalidCategoryEmoji,
 )
 from taskmy.domain.work_session import (
     ActiveWorkSessionExists,
@@ -182,10 +183,15 @@ class TaskBridge(QObject):
             categories=[category.to_dict() for category in categories]
         )
 
-    @Slot(str, str, result=str)
-    def create_category(self, name: str, color: str) -> str:
+    @Slot(str, str, str, result=str)
+    def create_category(
+        self,
+        name: str,
+        color: str,
+        emoji: str = "📁",
+    ) -> str:
         try:
-            category = self._create_category.execute(name, color)
+            category = self._create_category.execute(name, color, emoji)
             return _success(category=category.to_dict())
         except EmptyCategoryName:
             return _failure(
@@ -197,24 +203,31 @@ class TaskBridge(QObject):
                 "invalid_category_color",
                 "Use uma cor hexadecimal no formato #RRGGBB.",
             )
+        except InvalidCategoryEmoji:
+            return _failure(
+                "invalid_category_emoji",
+                "Informe um emoji curto para a categoria.",
+            )
         except DuplicateCategoryName:
             return _failure(
                 "duplicate_category_name",
                 "Já existe uma categoria com este nome.",
             )
 
-    @Slot(int, str, str, result=str)
+    @Slot(int, str, str, str, result=str)
     def update_category(
         self,
         category_id: int,
         name: str,
         color: str,
+        emoji: str = "📁",
     ) -> str:
         try:
             category = self._update_category.execute(
                 category_id,
                 name,
                 color,
+                emoji,
             )
             return _success(category=category.to_dict())
         except EmptyCategoryName:
@@ -226,6 +239,11 @@ class TaskBridge(QObject):
             return _failure(
                 "invalid_category_color",
                 "Use uma cor hexadecimal no formato #RRGGBB.",
+            )
+        except InvalidCategoryEmoji:
+            return _failure(
+                "invalid_category_emoji",
+                "Informe um emoji curto para a categoria.",
             )
         except DuplicateCategoryName:
             return _failure(

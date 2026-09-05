@@ -8,6 +8,7 @@ import {
   type TrashBridge,
   type TrashItem,
 } from './bridge';
+import { buildNoteLibrary } from './note-library';
 
 type TaskOption = {
   id: number;
@@ -20,6 +21,9 @@ type NoteDraft = {
   categoryId: number | null;
   taskId: number | null;
 };
+
+type NotesView = 'library' | 'editor';
+type EditorMode = 'write' | 'preview';
 
 const emptyDraft: NoteDraft = {
   title: '',
@@ -35,6 +39,42 @@ function draftFromNote(note: Note): NoteDraft {
     categoryId: note.categoryId,
     taskId: note.taskId,
   };
+}
+
+function formatNoteDate(value: string): string {
+  return new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: 'short',
+  }).format(new Date(value));
+}
+
+function NoteLibraryItem({
+  note,
+  compact = false,
+  onOpen,
+}: {
+  note: Note;
+  compact?: boolean;
+  onOpen: (note: Note) => void;
+}) {
+  return (
+    <button
+      className={`note-library-item ${compact ? 'is-compact' : ''}`}
+      type="button"
+      onClick={() => onOpen(note)}
+    >
+      <span className="note-library-item-heading">
+        <strong>{note.title}</strong>
+        {note.pinned && <small>Fixada</small>}
+      </span>
+      {!compact && (
+        <span className="note-library-excerpt">
+          {note.contentMarkdown || 'Nota sem conteúdo'}
+        </span>
+      )}
+      <time dateTime={note.updatedAt}>{formatNoteDate(note.updatedAt)}</time>
+    </button>
+  );
 }
 
 export function NotesPage({
@@ -55,6 +95,8 @@ export function NotesPage({
   const [notes, setNotes] = useState<Note[]>([]);
   const [selectedNoteId, setSelectedNoteId] = useState<number | null>(null);
   const [draft, setDraft] = useState<NoteDraft>(emptyDraft);
+  const [view, setView] = useState<NotesView>('library');
+  const [editorMode, setEditorMode] = useState<EditorMode>('preview');
   const [loading, setLoading] = useState(false);
   const [transferring, setTransferring] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
@@ -95,9 +137,11 @@ export function NotesPage({
     void loadNotes();
   }, [loadNotes]);
 
-  function selectNote(note: Note) {
+  function openNote(note: Note) {
     setSelectedNoteId(note.id);
     setDraft(draftFromNote(note));
+    setEditorMode('preview');
+    setView('editor');
   }
 
   function startNewNote() {
@@ -105,6 +149,14 @@ export function NotesPage({
     setSearchQuery('');
     setSelectedNoteId(null);
     setDraft(emptyDraft);
+    setEditorMode('write');
+    setView('editor');
+  }
+
+  function returnToLibrary() {
+    setSelectedNoteId(null);
+    setDraft(emptyDraft);
+    setView('library');
   }
 
   function storeNote(note: Note) {
@@ -117,12 +169,14 @@ export function NotesPage({
     );
     setSelectedNoteId(note.id);
     setDraft(draftFromNote(note));
+    setView('editor');
   }
 
   function showNoteList(archived: boolean) {
     setShowArchived(archived);
     setSelectedNoteId(null);
     setDraft(emptyDraft);
+    setView('library');
   }
 
   function changeSearchQuery(value: string) {
@@ -149,6 +203,7 @@ export function NotesPage({
       setShowArchived(false);
       setSearchQuery('');
       storeNote(response.note);
+      setEditorMode('preview');
       onNotice('Nota Markdown importada.');
     } catch (error) {
       onNotice(
@@ -224,8 +279,7 @@ export function NotesPage({
       setNotes((current) =>
         current.filter((note) => note.id !== selectedNoteId),
       );
-      setSelectedNoteId(null);
-      setDraft(emptyDraft);
+      returnToLibrary();
       onNotice('Nota arquivada.');
     } catch (error) {
       onNotice(
@@ -251,8 +305,7 @@ export function NotesPage({
       setNotes((current) =>
         current.filter((note) => note.id !== selectedNoteId),
       );
-      setSelectedNoteId(null);
-      setDraft(emptyDraft);
+      returnToLibrary();
       onNotice('Nota restaurada.');
     } catch (error) {
       onNotice(
@@ -285,8 +338,7 @@ export function NotesPage({
       setNotes((current) =>
         current.filter((note) => note.id !== selectedNoteId),
       );
-      setSelectedNoteId(null);
-      setDraft(emptyDraft);
+      returnToLibrary();
       onNotice('Nota movida para a lixeira.');
     } catch (error) {
       onNotice(
@@ -303,9 +355,10 @@ export function NotesPage({
 
     const categoryId = draft.categoryId === null ? '' : String(draft.categoryId);
     const taskId = draft.taskId === null ? '' : String(draft.taskId);
+    const creatingNote = selectedNoteId === null;
 
     try {
-      const response = selectedNoteId === null
+      const response = creatingNote
         ? await callBridge<{ note: Note }>(
             bridge.create_note,
             draft.title,
@@ -327,7 +380,8 @@ export function NotesPage({
         return;
       }
       storeNote(response.note);
-      onNotice(selectedNoteId === null ? 'Nota criada.' : 'Nota salva.');
+      setEditorMode('preview');
+      onNotice(creatingNote ? 'Nota criada.' : 'Nota salva.');
     } catch (error) {
       onNotice(
         error instanceof Error
@@ -343,244 +397,375 @@ export function NotesPage({
   const selectedTaskIsUnavailable =
     draft.taskId !== null && !tasks.some((task) => task.id === draft.taskId);
   const selectedNote = notes.find((note) => note.id === selectedNoteId);
+  const selectedCategory = categories.find(
+    (category) => category.id === draft.categoryId,
+  );
+  const selectedTask = tasks.find((task) => task.id === draft.taskId);
+  const library = buildNoteLibrary(notes, categories);
+
+  if (view === 'library') {
+    return (
+      <section
+        className="notes-page notes-library-page"
+        aria-labelledby="notes-title"
+      >
+        <header className="page-header notes-header">
+          <div>
+            <p className="eyebrow">CONTEÚDO EM MARKDOWN</p>
+            <h1 id="notes-title">Minhas notas</h1>
+          </div>
+          <div className="notes-header-actions">
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => void importMarkdownNote()}
+              disabled={!bridge || transferring}
+            >
+              Importar .md
+            </button>
+            <button
+              className="primary-button"
+              type="button"
+              onClick={startNewNote}
+              disabled={!bridge || transferring}
+            >
+              + Nova nota
+            </button>
+          </div>
+        </header>
+
+        <div className="notes-library">
+          <aside
+            className="notes-library-sidebar"
+            aria-label="Biblioteca de notas"
+          >
+            <label className="sr-only" htmlFor="note-search">
+              Pesquisar notas
+            </label>
+            <input
+              className="note-search"
+              id="note-search"
+              type="search"
+              value={searchQuery}
+              onChange={(event) => changeSearchQuery(event.target.value)}
+              placeholder="Pesquisar notas"
+              disabled={!bridge}
+            />
+            <div className="note-list-tabs" aria-label="Filtrar notas">
+              <button
+                type="button"
+                className={!showArchived ? 'is-active' : ''}
+                aria-pressed={!showArchived}
+                onClick={() => showNoteList(false)}
+              >
+                Ativas
+              </button>
+              <button
+                type="button"
+                className={showArchived ? 'is-active' : ''}
+                aria-pressed={showArchived}
+                onClick={() => showNoteList(true)}
+              >
+                Arquivadas
+              </button>
+            </div>
+
+            <nav className="note-collections" aria-label="Coleções de notas">
+              <section className="note-collection">
+                <div className="note-collection-heading">
+                  <strong>Recentes</strong>
+                  <span>{library.recent.length}</span>
+                </div>
+                {library.recent.map((note) => (
+                  <NoteLibraryItem
+                    compact
+                    key={`recent-${note.id}`}
+                    note={note}
+                    onOpen={openNote}
+                  />
+                ))}
+              </section>
+
+              <div className="note-collection-divider">
+                <span>Categorias</span>
+              </div>
+              {library.collections.map((collection) => (
+                <section className="note-collection" key={collection.key}>
+                  <div className="note-collection-heading">
+                    <strong>
+                      <span className="note-collection-emoji" aria-hidden="true">
+                        {collection.emoji ?? '📄'}
+                      </span>
+                      <span
+                        className="category-swatch"
+                        style={{
+                          backgroundColor: collection.color ?? 'var(--border)',
+                        }}
+                        aria-hidden="true"
+                      />
+                      {collection.label}
+                    </strong>
+                    <span>{collection.notes.length}</span>
+                  </div>
+                  {collection.notes.map((note) => (
+                    <NoteLibraryItem
+                      compact
+                      key={`${collection.key}-${note.id}`}
+                      note={note}
+                      onOpen={openNote}
+                    />
+                  ))}
+                </section>
+              ))}
+            </nav>
+          </aside>
+
+          <section
+            className="notes-library-overview"
+            aria-labelledby="all-notes-title"
+          >
+            <div className="notes-overview-heading">
+              <div>
+                <p className="eyebrow">BIBLIOTECA</p>
+                <h2 id="all-notes-title">
+                  {searchQuery.trim()
+                    ? 'Resultados'
+                    : showArchived
+                      ? 'Notas arquivadas'
+                      : 'Todas as notas'}
+                </h2>
+              </div>
+              <span>{loading ? 'Carregando...' : `${notes.length} notas`}</span>
+            </div>
+            {notes.length === 0 && !loading ? (
+              <div className="notes-empty-state">
+                <strong>Nenhuma nota por aqui.</strong>
+                <p>
+                  {searchQuery.trim()
+                    ? 'Tente pesquisar com outro termo.'
+                    : showArchived
+                      ? 'As notas arquivadas aparecerão nesta biblioteca.'
+                      : 'Crie sua primeira nota e organize-a por categoria.'}
+                </p>
+              </div>
+            ) : (
+              <div className="notes-overview-list">
+                {notes.map((note) => (
+                  <NoteLibraryItem key={note.id} note={note} onOpen={openNote} />
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      </section>
+    );
+  }
 
   return (
-    <section className="notes-page" aria-labelledby="notes-title">
-      <header className="page-header notes-header">
-        <div>
-          <p className="eyebrow">CONTEÚDO EM MARKDOWN</p>
-          <h1 id="notes-title">Minhas notas</h1>
-        </div>
-        <div className="notes-header-actions">
+    <section
+      className="notes-page note-editor-page"
+      aria-labelledby="note-document-title"
+    >
+      <form className="note-editor" onSubmit={saveNote}>
+        <div className="note-editor-toolbar">
           <button
-            className="secondary-button"
+            className="note-back-button"
             type="button"
-            onClick={() => void importMarkdownNote()}
-            disabled={!bridge || transferring}
+            onClick={returnToLibrary}
           >
-            Importar .md
+            <span aria-hidden="true">‹</span> Todas as notas
           </button>
-          <button
-            className="primary-button"
-            type="button"
-            onClick={startNewNote}
-            disabled={!bridge || transferring}
-          >
-            + Nova nota
-          </button>
-        </div>
-      </header>
-
-      <div className="notes-layout">
-        <aside className="note-list" aria-label="Notas salvas">
-          <div className="note-list-heading">
-            <strong>{showArchived ? 'Arquivadas' : 'Ativas'}</strong>
-            <span>{loading ? 'Carregando...' : notes.length}</span>
-          </div>
-          <label className="sr-only" htmlFor="note-search">
-            Pesquisar notas
-          </label>
-          <input
-            className="note-search"
-            id="note-search"
-            type="search"
-            value={searchQuery}
-            onChange={(event) => changeSearchQuery(event.target.value)}
-            placeholder="Pesquisar notas"
-            disabled={!bridge}
-          />
-          <div className="note-list-tabs" aria-label="Filtrar notas">
-            <button
-              type="button"
-              className={!showArchived ? 'is-active' : ''}
-              aria-pressed={!showArchived}
-              onClick={() => showNoteList(false)}
-            >
-              Ativas
-            </button>
-            <button
-              type="button"
-              className={showArchived ? 'is-active' : ''}
-              aria-pressed={showArchived}
-              onClick={() => showNoteList(true)}
-            >
-              Arquivadas
-            </button>
-          </div>
-          {notes.length === 0 && !loading ? (
-            <p className="empty-state">
-              {searchQuery.trim()
-                ? 'Nenhuma nota encontrada.'
-                : showArchived
-                  ? 'Nenhuma nota arquivada.'
-                  : 'Crie sua primeira nota em Markdown.'}
-            </p>
-          ) : (
-            notes.map((note) => (
+          <div className="note-editor-actions">
+            {selectedNote && (
               <button
-                className={`note-list-item ${selectedNoteId === note.id ? 'is-selected' : ''}`}
+                className="secondary-button"
                 type="button"
-                key={note.id}
-                onClick={() => selectNote(note)}
-                aria-pressed={selectedNoteId === note.id}
+                onClick={() => void exportMarkdownNote()}
+                disabled={transferring}
               >
-                <span className="note-list-title">
-                  <strong>{note.title}</strong>
-                  {note.pinned && <small>Fixada</small>}
-                </span>
-                <span>{note.contentMarkdown || 'Nota sem conteúdo'}</span>
+                Exportar .md
               </button>
-            ))
+            )}
+            {selectedNote && !showArchived && (
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => void togglePinned()}
+              >
+                {selectedNote.pinned ? 'Desafixar' : 'Fixar'}
+              </button>
+            )}
+            {selectedNote && !showArchived && (
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => void archiveNote()}
+              >
+                Arquivar
+              </button>
+            )}
+            {selectedNote && showArchived && (
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => void restoreNote()}
+              >
+                Restaurar
+              </button>
+            )}
+            {selectedNote && (
+              <button
+                className="danger-button"
+                type="button"
+                onClick={() => void moveNoteToTrash()}
+                disabled={!trashBridge}
+              >
+                Lixeira
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="note-document-heading">
+          <p className="note-breadcrumb">
+            Notas <span aria-hidden="true">›</span>{' '}
+            {selectedCategory
+              ? `${selectedCategory.emoji} ${selectedCategory.name}`
+              : showArchived
+                ? 'Arquivadas'
+                : 'Sem categoria'}
+          </p>
+          {editorMode === 'write' && !showArchived ? (
+            <label className="note-title-field" htmlFor="note-title">
+              <span className="sr-only">Título</span>
+              <input
+                id="note-title"
+                value={draft.title}
+                onChange={(event) =>
+                  setDraft((current) => ({
+                    ...current,
+                    title: event.target.value,
+                  }))
+                }
+                placeholder="Título da nota"
+                autoFocus
+              />
+            </label>
+          ) : (
+            <h1 id="note-document-title">{draft.title || 'Nota sem título'}</h1>
           )}
-        </aside>
+          <div className="note-document-meta">
+            <span>
+              {selectedCategory
+                ? `${selectedCategory.emoji} ${selectedCategory.name}`
+                : 'Sem categoria'}
+            </span>
+            {selectedTask && <span>Vinculada a {selectedTask.title}</span>}
+            {selectedNote && (
+              <time dateTime={selectedNote.updatedAt}>
+                Atualizada em {formatNoteDate(selectedNote.updatedAt)}
+              </time>
+            )}
+          </div>
+        </div>
 
-        <form className="note-editor" onSubmit={saveNote}>
-          <div className="note-editor-toolbar">
-            <strong>
-              {showArchived
-                ? selectedNote
-                  ? 'Nota arquivada'
-                  : 'Selecione uma nota arquivada'
-                : selectedNoteId === null
-                  ? 'Nova nota'
-                  : 'Editar nota'}
-            </strong>
-            <div className="note-editor-actions">
-              {selectedNote && (
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={() => void exportMarkdownNote()}
-                  disabled={transferring}
-                >
-                  Exportar .md
-                </button>
-              )}
-              {selectedNote && !showArchived && (
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={() => void togglePinned()}
-                >
-                  {selectedNote.pinned ? 'Desafixar' : 'Fixar'}
-                </button>
-              )}
-              {selectedNote && !showArchived && (
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={() => void archiveNote()}
-                >
-                  Arquivar
-                </button>
-              )}
-              {selectedNote && showArchived && (
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={() => void restoreNote()}
-                >
-                  Restaurar
-                </button>
-              )}
-              {selectedNote && (
-                <button
-                  className="danger-button"
-                  type="button"
-                  onClick={() => void moveNoteToTrash()}
-                  disabled={!trashBridge}
-                >
-                  Mover para a lixeira
-                </button>
-              )}
-              {!showArchived && (
-                <button
-                  className="primary-button"
-                  type="submit"
+        {!showArchived && (
+          <div className="note-mode-toolbar" aria-label="Modo da nota">
+            <button
+              type="button"
+              className={editorMode === 'write' ? 'is-active' : ''}
+              aria-pressed={editorMode === 'write'}
+              onClick={() => setEditorMode('write')}
+            >
+              Editar Markdown
+            </button>
+            <button
+              type="button"
+              className={editorMode === 'preview' ? 'is-active' : ''}
+              aria-pressed={editorMode === 'preview'}
+              onClick={() => setEditorMode('preview')}
+            >
+              Visualizar
+            </button>
+            {editorMode === 'write' && (
+              <button
+                className="primary-button"
+                type="submit"
+                disabled={!bridge}
+              >
+                Salvar
+              </button>
+            )}
+          </div>
+        )}
+
+        {editorMode === 'write' && !showArchived ? (
+          <div className="note-writing-area">
+            <div className="note-reference-fields">
+              <label className="note-field" htmlFor="note-category">
+                <span>Categoria opcional</span>
+                <select
+                  id="note-category"
+                  value={draft.categoryId ?? ''}
                   disabled={!bridge}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      categoryId: event.target.value
+                        ? Number(event.target.value)
+                        : null,
+                    }))
+                  }
                 >
-                  Salvar
-                </button>
-              )}
+                  <option value="">Sem categoria</option>
+                  {selectedCategoryIsUnavailable && (
+                    <option value={draft.categoryId ?? ''} disabled>
+                      Categoria arquivada
+                    </option>
+                  )}
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.emoji} {category.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="note-field" htmlFor="note-task">
+                <span>Tarefa opcional</span>
+                <select
+                  id="note-task"
+                  value={draft.taskId ?? ''}
+                  disabled={!bridge}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      taskId: event.target.value
+                        ? Number(event.target.value)
+                        : null,
+                    }))
+                  }
+                >
+                  <option value="">Sem tarefa vinculada</option>
+                  {selectedTaskIsUnavailable && (
+                    <option value={draft.taskId ?? ''} disabled>
+                      Tarefa fora da semana atual
+                    </option>
+                  )}
+                  {tasks.map((task) => (
+                    <option key={task.id} value={task.id}>
+                      {task.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
-          </div>
 
-          <label className="note-field" htmlFor="note-title">
-            <span>Título</span>
-            <input
-              id="note-title"
-              value={draft.title}
-              onChange={(event) =>
-                setDraft((current) => ({ ...current, title: event.target.value }))
-              }
-              placeholder="Título da nota"
-              disabled={!bridge || showArchived}
-            />
-          </label>
-
-          <div className="note-reference-fields">
-            <label className="note-field" htmlFor="note-category">
-              <span>Categoria opcional</span>
-              <select
-                id="note-category"
-                value={draft.categoryId ?? ''}
-                disabled={!bridge || showArchived}
-                onChange={(event) =>
-                  setDraft((current) => ({
-                    ...current,
-                    categoryId: event.target.value
-                      ? Number(event.target.value)
-                      : null,
-                  }))
-                }
-              >
-                <option value="">Sem categoria</option>
-                {selectedCategoryIsUnavailable && (
-                  <option value={draft.categoryId ?? ''} disabled>
-                    Categoria arquivada
-                  </option>
-                )}
-                {categories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="note-field" htmlFor="note-task">
-              <span>Tarefa opcional</span>
-              <select
-                id="note-task"
-                value={draft.taskId ?? ''}
-                disabled={!bridge || showArchived}
-                onChange={(event) =>
-                  setDraft((current) => ({
-                    ...current,
-                    taskId: event.target.value
-                      ? Number(event.target.value)
-                      : null,
-                  }))
-                }
-              >
-                <option value="">Sem tarefa vinculada</option>
-                {selectedTaskIsUnavailable && (
-                  <option value={draft.taskId ?? ''} disabled>
-                    Tarefa fora da semana atual
-                  </option>
-                )}
-                {tasks.map((task) => (
-                  <option key={task.id} value={task.id}>
-                    {task.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <div className="note-workspace">
-            <label className="note-field note-markdown-field" htmlFor="note-content">
-              <span>Markdown</span>
+            <label
+              className="note-field note-markdown-field"
+              htmlFor="note-content"
+            >
+              <span>Conteúdo Markdown</span>
               <textarea
                 id="note-content"
                 value={draft.contentMarkdown}
@@ -591,23 +776,23 @@ export function NotesPage({
                   }))
                 }
                 placeholder="# Título&#10;&#10;Escreva sua nota aqui."
-                disabled={!bridge || showArchived}
               />
             </label>
-
-            <section className="note-preview" aria-label="Prévia da nota">
-              <span className="note-preview-label">PRÉVIA</span>
-              <div className="markdown-content">
-                {draft.contentMarkdown ? (
-                  <ReactMarkdown>{draft.contentMarkdown}</ReactMarkdown>
-                ) : (
-                  <p className="empty-state">A prévia aparecerá aqui.</p>
-                )}
-              </div>
-            </section>
           </div>
-        </form>
-      </div>
+        ) : (
+          <article className="note-document" aria-label="Conteúdo da nota">
+            <div className="markdown-content">
+              {draft.contentMarkdown ? (
+                <ReactMarkdown>{draft.contentMarkdown}</ReactMarkdown>
+              ) : (
+                <p className="empty-state">
+                  Esta nota ainda não possui conteúdo.
+                </p>
+              )}
+            </div>
+          </article>
+        )}
+      </form>
     </section>
   );
 }

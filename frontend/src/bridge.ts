@@ -14,6 +14,7 @@ export type Category = {
   id: number;
   name: string;
   color: string;
+  emoji: string;
   archived: boolean;
 };
 
