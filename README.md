@@ -4,7 +4,9 @@
   <img src="BrandKit/Logo.png" alt="taskMy logo" width="220">
 </p>
 
-taskMy is a local-first desktop application for managing tasks, notes, time tracking, and personal organization.
+taskMy is a local-first desktop application for tasks, notes, time tracking, and
+personal gift lists. Its core features work offline, with data stored on your
+computer in SQLite. The interface is in Brazilian Portuguese.
 
 https://github.com/user-attachments/assets/4187780a-a9e1-40cc-951e-95d2d1b81492
 
@@ -12,79 +14,136 @@ https://github.com/user-attachments/assets/4187780a-a9e1-40cc-951e-95d2d1b81492
 
 ## Project status
 
-The MVP is under active development through small vertical slices. The desktop
-application connects the approved weekly planning screen to a layered Python
-core, a local SQLite database, and a PySide6 shell.
+The desktop application implements task planning, notes, work sessions, gift
+lists, local backups, and data transfer. Linux is the first target platform.
+A standalone executable and Debian package can be built locally. Installation,
+updates, and removal on a clean Ubuntu/Debian system still need acceptance
+testing; no minimum distribution version is certified yet.
 
-Implemented flows include adding and completing tasks, editable task details,
-weekly planning, subtasks, priorities, planned and actual time, categories,
-work sessions, Markdown notes, note file transfer, and global search across
-tasks and notes. The dashboard puts today's tasks and the next two days first,
-with distinct planning and deadline labels, followed by birthdays in the next
-30 days. Task summaries, attention states, tracked time, and the active work
-session remain available below. Task descriptions
-preserve Markdown text in local storage. Tasks and notes can also be moved to a
-recoverable trash and restored without losing their persisted data.
-Versioned local backups can be created manually, and an automatic backup check
-runs at launch and while the application remains open. Automatic retention
-keeps the eight most recent weekly copies without removing manual backups.
-The Backups settings screen validates a selected package before restoration,
-requires explicit replacement confirmation, preserves the current database in
-a recovery backup, and rejects corrupted, incomplete, or newer packages.
+Each installation has its own database. No account or server is required, and
+automatic synchronization between computers is outside the current scope.
 
-The workspace also provides separate backlog and archive views, week navigation,
-persistent ordering, checklist editing, paused/resumed sessions, manual time
-corrections, confirmed permanent deletion, complete exports, and previewed
-Markdown task import. Search and dashboard items open their associated records.
-See the [completion review](docs/mvp-completion-review.md) for the verification
-scope and the [Linux release guide](docs/linux-release.md) for packaging.
+## Features
 
-The **Presentes** tab keeps a separate gift list for each person, with an optional
-birthday (day and month). The dashboard opens the birthday person's list directly.
-Gift ideas include names,
-links, observations, and embedded images. Lists and ideas can be recovered from
-Trash, and images are included in local backups and full JSON exports.
-See the [gift lists decision](docs/adr/0010-gift-lists-and-embedded-images.md).
-See the [daily overview and birthday rules](docs/adr/0011-daily-overview-and-birthdays.md).
+| Area | Available behavior |
+| --- | --- |
+| Daily overview | Tasks for today and the next two days, distinct planning and deadline labels, upcoming birthdays, task counts, tracked time, and overdue or missed-planning lists. |
+| Task planning | Separate backlog and archive views, week navigation, drag ordering, category and status filters, priorities, deadlines, and planned time. |
+| Task details | Markdown descriptions, editable and reorderable checklists, explicit in-progress status, completion, reopening, and archive restoration. |
+| Work sessions | Start, stop, pause, resume, session history, live elapsed time, and manual interval corrections with overlap validation. |
+| Notes and search | Markdown notes, formatted preview, categories, pinning, archiving, file import/export, and global search that opens matching tasks and notes. |
+| Gifts | A separate list per person in **Presentes**, with optional birthdays, gift names, links, observations, and embedded images. |
+| Trash | Recoverable tasks, notes, gift ideas, and people, plus confirmed permanent deletion with protections for task time records. |
+| Appearance and files | Light and dark themes, complete data exports, and Markdown task import with a preview before confirmation. |
 
-The disposable UI prototype remains available under `prototype/taskmy-ui/`.
+The **Em andamento** card displays only the number of tasks marked as in
+progress, including tasks without a running timer. **Pendentes** counts all
+unfinished tasks, so it includes tasks in progress. Task names remain available
+in the daily overview and attention lists.
 
-## Technical direction
+Birthdays use day and month, without a birth year. The overview shows birthdays
+from today through the next 30 days and opens the selected person's gift list.
+Gift images are stored with the application data and included in backups and
+complete exports. Opening an external gift link requires internet access.
 
-- Python core
-- React and TypeScript frontend
-- PySide6 desktop shell
-- SQLite local storage
-- Linux as the first target platform
+## Data and backups
 
-## Run the prototype
+The default Linux database is `~/.local/share/taskMy/taskmy.sqlite3`. The path
+respects `XDG_DATA_HOME` when set. Backups default to
+`~/.local/share/taskMy/backups`; their destination can be changed in Settings.
+
+Manual backups use versioned `.taskmy-backup` packages. Automatic backup checks
+run at launch and while the application remains open, creating a copy when the
+seven-day interval is due. Retention keeps the eight most recent automatic
+copies without removing manual backups.
+
+Restoration validates the selected package, asks for explicit confirmation,
+creates a recovery backup of the current database, and then replaces it. It
+rejects corrupted, incomplete, or unsupported newer packages. Restoration does
+not merge databases.
+
+Settings provides complete JSON exports and readable Markdown exports. Markdown
+task import previews new tasks and subtasks before saving them together; it does
+not replace existing tasks. A full database restoration requires a taskMy backup.
+
+## Technology
+
+- Python application and domain code in `backend/`.
+- React and TypeScript interface in `frontend/`, built with Vite.
+- PySide6 desktop shell with Qt WebEngine and Qt WebChannel.
+- SQLite persistence, migrations, and local backup packages.
+
+## Run the desktop application
+
+Development requires Python 3.11 or newer, npm, and a supported Node.js version
+(20.19 or newer within 20.x, or 22.12 or newer).
+
+From the project root, create a Python environment, install the project, build
+the frontend, and launch the application:
 
 ```bash
-cd prototype/taskmy-ui
-npm install
-npm run dev
-```
-
-The prototype is intentionally temporary and does not persist data.
-
-## Run the desktop slice
-
-Create a Python environment, install the project, and build the frontend:
-
-```bash
-python -m venv .venv
+python3 -m venv .venv
 .venv/bin/pip install -e .
 cd frontend
-npm install
+npm ci
 npm run build
 cd ..
 PYTHONPATH=. .venv/bin/python -m backend.presentation.desktop
 ```
 
-The desktop slice stores its SQLite database in the Linux application data
-directory, normally `~/.local/share/taskMy/taskmy.sqlite3`.
-The default backup directory is `~/.local/share/taskMy/backups` and can be
-changed from the Backups settings screen.
+Rebuild the frontend after changing its source and restart taskMy to load the
+updated application. The installed standalone executable does not require
+Python, Node.js, or a local development server.
+
+## Validation
+
+Run the Python suite from the project root:
+
+```bash
+.venv/bin/python -m unittest discover -s tests -q
+```
+
+Desktop interface tests are opt-in. After building the frontend, include them
+with:
+
+```bash
+TASKMY_RUN_UI_TESTS=1 QT_OPENGL=software QT_QUICK_BACKEND=software \
+  .venv/bin/python -m unittest discover -s tests -q
+```
+
+The interface tests use Qt WebEngine and temporary SQLite databases. They do not
+use your operational database. Run the frontend checks separately:
+
+```bash
+cd frontend
+npm test
+npm run build
+```
+
+## Linux distribution
+
+From the project root, with the build prerequisites installed:
+
+```bash
+./scripts/build_linux_release.sh
+./scripts/smoke_linux_release.sh
+./scripts/build_debian_package.sh
+```
+
+The executable and Debian package are written to `dist/linux/`. See the
+[Linux release guide](docs/linux-release.md) for prerequisites, installation,
+data preservation, and the remaining distribution checks.
+
+## UI prototype
+
+The disposable interface prototype remains in `prototype/taskmy-ui/`. It does
+not persist data and can be run separately:
+
+```bash
+cd prototype/taskmy-ui
+npm ci
+npm run dev
+```
 
 ## Documentation
 
@@ -94,4 +153,9 @@ changed from the Backups settings screen.
 - [Design System](docs/design-system.md)
 - [Architecture Decision Records](docs/adr/)
 - [Markdown note format](docs/markdown-note-format.md)
+- [Markdown task import](docs/markdown-task-format.md)
+- [Gift lists and embedded images](docs/adr/0010-gift-lists-and-embedded-images.md)
+- [Daily overview and birthdays](docs/adr/0011-daily-overview-and-birthdays.md)
+- [Task workflow completion review](docs/mvp-completion-review.md)
 - [Stability review and verification](docs/stability-review.md)
+- [Linux release guide](docs/linux-release.md)
