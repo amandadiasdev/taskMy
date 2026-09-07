@@ -125,6 +125,12 @@ class ListNotes:
     def __init__(self, note_repository: NoteRepository) -> None:
         self._note_repository = note_repository
 
+    def get(self, note_id: int) -> NoteView:
+        note = self._note_repository.get(note_id)
+        if note is None:
+            raise NoteNotFound()
+        return NoteView.from_note(note)
+
     def execute(self, archived: bool = False) -> list[NoteView]:
         return [
             NoteView.from_note(note)
@@ -210,11 +216,12 @@ class UpdateNote:
         if note is None:
             raise NoteNotFound()
 
+        # Existing links remain editable after category archival or task removal.
         _validate_note_references(
             self._category_repository,
             self._task_repository,
-            category_id,
-            task_id,
+            category_id if category_id != note.category_id else None,
+            task_id if task_id != note.task_id else None,
         )
         updated_note = note.update(
             title=title,

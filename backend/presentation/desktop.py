@@ -21,11 +21,10 @@ from backend.application.backup_use_cases import (
     UpdateBackupSettings,
     ValidateBackup,
 )
-from backend.application.appearance_use_cases import (
-    GetAppearanceSettings,
-    UpdateAppearanceTheme,
-)
 from backend.application.dashboard_use_cases import GetDashboard
+from backend.application.gift_use_cases import GiftLists
+from backend.infrastructure.sqlite_gift_repository import SQLiteGiftRepository
+from backend.presentation.gift_bridge import GiftBridge
 from backend.application.note_use_cases import (
     ArchiveNote,
     CreateNote,
@@ -78,9 +77,6 @@ from backend.infrastructure.sqlite_backup import (
     TaskMyBackupStore,
     default_backup_directory,
 )
-from backend.infrastructure.sqlite_appearance_settings_repository import (
-    SQLiteAppearanceSettingsRepository,
-)
 from backend.infrastructure.markdown_note_file_gateway import (
     MarkdownNoteFileGateway,
 )
@@ -90,7 +86,10 @@ from backend.presentation.appearance_bridge import AppearanceBridge
 from backend.presentation.backup_bridge import BackupBridge
 from backend.presentation.backup_scheduler import AutomaticBackupScheduler
 from backend.presentation.bridge import TaskBridge
-from backend.presentation.appearance_bridge import AppearanceBridge
+from backend.application.workspace_use_cases import WorkspaceActions
+from backend.application.data_transfer import DataTransfer
+from backend.infrastructure.sqlite_data_transfer import SQLiteDataTransferRepository
+from backend.presentation.workspace_bridge import WorkspaceBridge
 from backend.presentation.dashboard_bridge import DashboardBridge
 from backend.presentation.note_bridge import NoteBridge
 from backend.presentation.resources import DesktopResources
@@ -108,12 +107,12 @@ def main(argv: list[str] | None = None) -> int:
     database = SQLiteDatabase(default_database_path())
     repository = SQLiteTaskRepository(database)
     note_repository = SQLiteNoteRepository(database)
+    gift_bridge = GiftBridge(GiftLists(SQLiteGiftRepository(database)))
     note_file_gateway = MarkdownNoteFileGateway()
     backup_settings_repository = SQLiteBackupSettingsRepository(
         database,
         default_directory=default_backup_directory(),
     )
-    appearance_settings_repository = SQLiteAppearanceSettingsRepository(database)
     appearance_settings_repository = SQLiteAppearanceSettingsRepository(database)
     backup_store = TaskMyBackupStore(database)
     run_automatic_backup = RunAutomaticBackup(
@@ -124,6 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     window.setWindowTitle("taskMy")
     window.setMinimumSize(960, 640)
     window.resize(1280, 820)
+    gift_bridge.dialog_parent = window
     bridge = TaskBridge(
         create_task=CreateTask(repository),
         create_category=CreateCategory(repository),
@@ -161,7 +161,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
     )
-    dashboard_bridge = DashboardBridge(GetDashboard(repository))
+    dashboard_bridge = DashboardBridge(GetDashboard(repository, SQLiteGiftRepository(database)))
     trash_bridge = TrashBridge(
         list_trash=ListTrash(repository, note_repository),
         move_task_to_trash=MoveTaskToTrash(repository),
@@ -186,20 +186,18 @@ def main(argv: list[str] | None = None) -> int:
         get_settings=GetAppearanceSettings(appearance_settings_repository),
         update_theme=UpdateAppearanceTheme(appearance_settings_repository),
     )
-    appearance_bridge = AppearanceBridge(
-        get_settings=GetAppearanceSettings(appearance_settings_repository),
-        update_theme=UpdateAppearanceTheme(appearance_settings_repository),
-    )
 
     page = QWebEngineView()
     channel = QWebChannel(page.page())
+    workspace_bridge = WorkspaceBridge(WorkspaceActions(repository), DataTransfer(SQLiteDataTransferRepository(database)), dialog_parent=window)
+    channel.registerObject("taskMyWorkspaceBridge", workspace_bridge)
     channel.registerObject("taskMyBridge", bridge)
     channel.registerObject("taskMyNoteBridge", note_bridge)
+    channel.registerObject("taskMyGiftBridge", gift_bridge)
     channel.registerObject("taskMySearchBridge", search_bridge)
     channel.registerObject("taskMyDashboardBridge", dashboard_bridge)
     channel.registerObject("taskMyTrashBridge", trash_bridge)
     channel.registerObject("taskMyBackupBridge", backup_bridge)
-    channel.registerObject("taskMyAppearanceBridge", appearance_bridge)
     channel.registerObject("taskMyAppearanceBridge", appearance_bridge)
     page.page().setWebChannel(channel)
 

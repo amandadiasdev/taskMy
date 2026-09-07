@@ -67,6 +67,74 @@ def build_bridge(repository: SQLiteTaskRepository) -> TaskBridge:
     "Set TASKMY_RUN_UI_TESTS=1 to run the Qt WebEngine interface test.",
 )
 class TaskDetailInterfaceTests(unittest.TestCase):
+    def test_restoration_refreshes_tasks_categories_and_theme(self) -> None:
+        from backend.application.appearance_use_cases import GetAppearanceSettings, UpdateAppearanceTheme
+        from backend.application.backup_use_cases import (
+            CreateManualBackup, GetBackupSettings, RestoreBackup,
+            UpdateBackupSettings, ValidateBackup,
+        )
+        from backend.infrastructure.sqlite_appearance_settings_repository import SQLiteAppearanceSettingsRepository
+        from backend.infrastructure.sqlite_backup import SQLiteBackupSettingsRepository, TaskMyBackupStore
+        from backend.presentation.appearance_bridge import AppearanceBridge
+        from backend.presentation.backup_bridge import BackupBridge
+
+        root = Path(self.temporary_directory.name)
+        database = SQLiteDatabase(root / "taskmy.sqlite3")
+        appearance = SQLiteAppearanceSettingsRepository(database)
+        UpdateAppearanceTheme(appearance).execute("dark")
+        category = self.repository.create_category("Backup category", "#AED9E0")
+        settings = SQLiteBackupSettingsRepository(database, default_directory=root / "backups")
+        store = TaskMyBackupStore(database)
+        backup = CreateManualBackup(settings, store).execute()
+
+        self.repository.save(self.task.update_details("Current task", "", None, None))
+        self.repository.update_category(category.id, "Current category", "#AED9E0")
+        UpdateAppearanceTheme(appearance).execute("light")
+        self.backup_bridge = BackupBridge(
+            GetBackupSettings(settings), UpdateBackupSettings(settings),
+            CreateManualBackup(settings, store), ValidateBackup(store),
+            RestoreBackup(settings, store),
+        )
+        self.appearance_bridge = AppearanceBridge(
+            GetAppearanceSettings(appearance), UpdateAppearanceTheme(appearance),
+        )
+        self.channel.registerObject("taskMyBackupBridge", self.backup_bridge)
+        self.channel.registerObject("taskMyAppearanceBridge", self.appearance_bridge)
+        self._load(self.page.url())
+        self._wait_for("document.querySelector('.nav-item') !== null")
+        self._evaluate(
+            "[...document.querySelectorAll('.nav-item')]"
+            ".find(button => button.textContent.includes('Configurações')).click()"
+        )
+        self._wait_for("document.body.textContent.includes('Current category')")
+        self._wait_for("document.querySelector('#restore-path') !== null")
+        self._evaluate(
+            "const field = document.querySelector('#restore-path');"
+            "Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')"
+            f".set.call(field, {json.dumps(backup.path)});"
+            "field.dispatchEvent(new Event('input', { bubbles: true }));"
+        )
+        self._evaluate(
+            "[...document.querySelectorAll('button')]"
+            ".find(button => button.textContent === 'Validar backup').click()"
+        )
+        self._wait_for("document.querySelector('.restoration-preview') !== null")
+        self._evaluate(
+            "window.confirm = () => true;"
+            "[...document.querySelectorAll('button')]"
+            ".find(button => button.textContent === 'Restaurar backup').click()"
+        )
+        self._wait_for("document.body.textContent.includes('Backup restaurado.')")
+        self.assertEqual(self.repository.get(self.task.id).title, "Describe this task")
+        self.assertEqual(self._evaluate("document.documentElement.dataset.theme"), "dark")
+        self.assertTrue(self._evaluate("document.body.textContent.includes('Backup category')"))
+        self._evaluate(
+            "[...document.querySelectorAll('.nav-item')]"
+            ".find(button => button.textContent.includes('Semana')).click()"
+        )
+        self._wait_for("document.querySelector('.task-card') !== null")
+        self.assertIn("Describe this task", self._evaluate("document.querySelector('.task-card').textContent"))
+
     def setUp(self) -> None:
         self.temporary_directory = tempfile.TemporaryDirectory()
         database_path = (

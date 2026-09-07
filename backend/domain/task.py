@@ -31,6 +31,10 @@ class EmptySubtaskTitle(TaskDomainError):
     """Raised when a subtask does not have a meaningful title."""
 
 
+class CompletedChecklistLocked(TaskDomainError):
+    """A completed task must be reopened before changing checklist progress."""
+
+
 class InvalidPlannedTime(TaskDomainError):
     """Raised when planned time is not a positive number of minutes."""
 
@@ -106,6 +110,7 @@ class Task:
     subtasks: tuple[Subtask, ...] = ()
     work_sessions: tuple[WorkSession, ...] = ()
     sort_order: int = 0
+    archived_at: datetime | None = None
 
     def __post_init__(self) -> None:
         if not self.title.strip():

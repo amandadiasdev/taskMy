@@ -7,15 +7,25 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
+import ReactMarkdown from 'react-markdown';
+import { WorkSessions } from './work-sessions';
 import { createRoot } from 'react-dom/client';
 import brandLogo from '../../BrandKit/taskmy.png';
+import brandCat from '../../BrandKit/Logo.png';
 import {
   callBridge,
   connectAppearanceBridge,
   connectBackupBridge,
   connectBridge,
+  connectWorkspaceBridge,
+  type WorkspaceBridge,
+  type RemoteMethod,
+  type BridgeArgument,
+  type Note,
   connectDashboardBridge,
   connectNoteBridge,
+  connectGiftBridge,
+  type GiftBridge,
   connectSearchBridge,
   connectTrashBridge,
   type AppearanceBridge,
@@ -33,8 +43,10 @@ import {
   type TrashItem,
 } from './bridge';
 import { DashboardPage } from './dashboard';
+import { toIsoDate } from './dates';
 import { GlobalSearchPage } from './global-search';
 import { NotesPage } from './notes';
+import { GiftsPage } from './gifts';
 import { SettingsPage } from './settings';
 import { TrashPage } from './trash';
 import './styles.css';
@@ -68,6 +80,10 @@ type Task = {
   activeWorkSessionId: number | null;
   planningMissed: boolean;
   overdue: boolean;
+  archived?: boolean;
+  sortOrder?: number;
+  createdAt?: string;
+  completedAt?: string | null;
 };
 
 type WeekColumn = {
@@ -83,10 +99,6 @@ const planningDayNames = [
   'Sexta',
   'Sábado',
 ];
-
-function toIsoDate(value: Date): string {
-  return value.toISOString().slice(0, 10);
-}
 
 function getWeekStart(): Date {
   const today = new Date();
@@ -131,10 +143,20 @@ function formatDuration(totalSeconds: number): string {
 }
 
 function App() {
+  const [workspace, setWorkspace] = useState<WorkspaceBridge | null>(null);
+  const [requestedNote, setRequestedNote] = useState<Note | null>(null);
+  const [statusFilter, setStatusFilter] = useState('');
+  const [taskSort, setTaskSort] = useState('manual');
+  const [info, setInfo] = useState<{version: string; welcomeDismissed: boolean} | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [taskHasUnsavedChanges, setTaskHasUnsavedChanges] = useState(false);
   const [bridge, setBridge] = useState<TaskBridge | null>(null);
   const [dashboardBridge, setDashboardBridge] =
     useState<DashboardBridge | null>(null);
   const [noteBridge, setNoteBridge] = useState<NoteBridge | null>(null);
+  const [giftBridge, setGiftBridge] = useState<GiftBridge | null>(null);
+  const [requestedGiftPersonId, setRequestedGiftPersonId] = useState<number | null>(null);
+  const [giftHasUnsavedChanges, setGiftHasUnsavedChanges] = useState(false);
   const [searchBridge, setSearchBridge] = useState<SearchBridge | null>(null);
   const [trashBridge, setTrashBridge] = useState<TrashBridge | null>(null);
   const [backupBridge, setBackupBridge] = useState<BackupBridge | null>(null);
@@ -142,7 +164,7 @@ function App() {
     useState<AppearanceBridge | null>(null);
   const [theme, setTheme] = useState<Theme>('light');
   const [activeView, setActiveView] = useState<
-    'dashboard' | 'week' | 'notes' | 'trash' | 'settings' | 'search'
+    'dashboard' | 'week' | 'backlog' | 'archive' | 'notes' | 'gifts' | 'trash' | 'settings' | 'search'
   >('dashboard');
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [dashboardLoading, setDashboardLoading] = useState(false);
@@ -159,9 +181,27 @@ function App() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoryFilter, setCategoryFilter] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
+  const [noteHasUnsavedChanges, setNoteHasUnsavedChanges] = useState(false);
   const [bridgeError, setBridgeError] = useState('');
   const [loading, setLoading] = useState(false);
-  const weekStart = useMemo(getWeekStart, []);
+  const [weekStart, setWeekStart] = useState(getWeekStart);
+
+  function closeSelectedTask() {
+    if (taskHasUnsavedChanges && !window.confirm('Descartar as alterações não salvas desta tarefa?')) return;
+    setSelectedTaskId(null);
+  }
+
+  function navigateToView(nextView: typeof activeView): boolean {
+    if (nextView === activeView) return true;
+    if (activeView === 'notes' && noteHasUnsavedChanges &&
+        !window.confirm('Descartar as alterações não salvas desta nota?')) {
+      return false;
+    }
+    if (activeView === 'gifts' && giftHasUnsavedChanges &&
+        !window.confirm('Descartar as alterações não salvas em Presentes?')) return false;
+    setActiveView(nextView);
+    return true;
+  }
 
   const columns = useMemo<WeekColumn[]>(
     () => [
@@ -184,10 +224,9 @@ function App() {
 
     setLoading(true);
     try {
-      const response = await callBridge<{ tasks: Task[] }>(
-        bridge.list_week_tasks,
-        toIsoDate(weekStart),
-      );
+      const response = workspace
+        ? await callBridge<{ tasks: Task[] }>(workspace.list_tasks)
+        : await callBridge<{ tasks: Task[] }>(bridge.list_week_tasks, toIsoDate(weekStart));
       if (response.ok) {
         setTasks(response.tasks);
         setBridgeError('');
@@ -203,14 +242,14 @@ function App() {
     } finally {
       setLoading(false);
     }
-  }, [bridge, weekStart]);
+  }, [bridge, workspace, weekStart]);
 
   const loadCategories = useCallback(async () => {
     if (!bridge) return;
 
     try {
       const response = await callBridge<{ categories: Category[] }>(
-        bridge.list_categories,
+        workspace ? workspace.list_categories : bridge.list_categories,
       );
       if (response.ok) {
         setCategories(response.categories);
@@ -224,7 +263,7 @@ function App() {
           : 'Não foi possível carregar as categorias.',
       );
     }
-  }, [bridge]);
+  }, [bridge, workspace]);
 
   const loadDashboard = useCallback(async () => {
     if (!dashboardBridge) return;
@@ -261,7 +300,14 @@ function App() {
         trashBridge.list_trash,
       );
       if (response.ok) {
-        setTrashItems(response.items);
+        const giftResponse = giftBridge
+          ? await callBridge<{ items: TrashItem[] }>(giftBridge.list_trash) : null;
+        if (giftResponse && !giftResponse.ok) {
+          setNotice(giftResponse.error.message);
+          return;
+        }
+        setTrashItems([...response.items, ...(giftResponse?.items ?? [])]
+          .sort((a, b) => b.trashedAt.localeCompare(a.trashedAt)));
         setBridgeError('');
       } else {
         setBridgeError(response.error.message);
@@ -275,7 +321,21 @@ function App() {
     } finally {
       setTrashLoading(false);
     }
-  }, [trashBridge]);
+  }, [trashBridge, giftBridge]);
+
+  useEffect(() => {
+    void connectGiftBridge().then(setGiftBridge).catch(() => setGiftBridge(null));
+  }, []);
+
+  useEffect(() => {
+    void connectWorkspaceBridge().then(async value => {
+      setWorkspace(value);
+      if (value) {
+        const response = await callBridge<{info: {version: string; welcomeDismissed: boolean}}>(value.get_info);
+        if (response.ok) setInfo(response.info);
+      }
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     connectBridge()
@@ -395,6 +455,8 @@ function App() {
   useEffect(() => {
     if (activeView === 'dashboard') {
       void loadDashboard();
+      const interval = window.setInterval(() => void loadDashboard(), 60_000);
+      return () => window.clearInterval(interval);
     }
   }, [activeView, loadDashboard]);
 
@@ -434,10 +496,32 @@ function App() {
     }
   }
 
+  async function handleBackupRestored() {
+    setSelectedTaskId(null);
+    setSubtaskTitle('');
+    setTitle('');
+    setCategoryFilter(null);
+    setSearchQuery('');
+    setSubmittedSearch('');
+    setSearchResults([]);
+    setTasks([]);
+    setCategories([]);
+    setDashboard(null);
+    setTrashItems([]);
+    await Promise.all([loadTasks(), loadCategories(), loadDashboard(), loadTrash()]);
+    if (appearanceBridge) {
+      const response = await callBridge<{ settings: AppearanceSettings }>(
+        appearanceBridge.get_settings,
+      );
+      if (response.ok) setTheme(response.settings.theme);
+      else setNotice(response.error.message);
+    }
+  }
+
   function replaceTask(updatedTask: Task) {
     setTasks((current) =>
       current.map((task) =>
-        task.id === updatedTask.id ? updatedTask : task,
+        task.id === updatedTask.id ? { ...task, ...updatedTask } : task,
       ),
     );
   }
@@ -529,9 +613,7 @@ function App() {
       return false;
     }
 
-    setCategories((current) =>
-      current.filter((category) => category.id !== categoryId),
-    );
+    await loadCategories();
     if (categoryFilter === categoryId) {
       setCategoryFilter(null);
     }
@@ -632,6 +714,14 @@ function App() {
   }
 
   async function handleRestoreTrashItem(item: TrashItem) {
+    if (item.kind === 'gift' || item.kind === 'gift_person') {
+      if (!giftBridge) return;
+      const response = await callBridge(giftBridge.restore_item, item.kind, item.id);
+      if (!response.ok) { setNotice(response.error.message); return; }
+      await loadTrash();
+      setNotice(item.kind === 'gift' ? 'Presente restaurado.' : 'Lista de presentes restaurada.');
+      return;
+    }
     if (!trashBridge) return;
     const method = item.kind === 'task'
       ? trashBridge.restore_task_from_trash
@@ -771,8 +861,8 @@ function App() {
       return;
     }
 
+    if (!navigateToView('search')) return;
     setSearchLoading(true);
-    setActiveView('search');
     try {
       const response = await callBridge<{ results: SearchResult[] }>(
         searchBridge.search,
@@ -803,8 +893,9 @@ function App() {
   ) {
     event.preventDefault();
     const taskId = Number(event.dataTransfer.getData('text/taskmy-id'));
-    if (!Number.isInteger(taskId)) return;
-    await handlePlanTask(taskId, plannedDate);
+    if (!Number.isInteger(taskId) || taskId <= 0 || activeView === 'archive') return;
+    if (workspace) await workspaceAction(workspace.move_task, taskId, plannedDate ?? '', tasks.filter(t => t.plannedDate === plannedDate && !t.archived).length);
+    else await handlePlanTask(taskId, plannedDate);
   }
 
   const completedCount = tasks.filter(
@@ -813,62 +904,147 @@ function App() {
   const sidebarCompletedCount = dashboard?.completedTasks ?? completedCount;
   const sidebarPendingCount =
     dashboard?.pendingTasks ?? tasks.length - completedCount;
-  const visibleTasks = tasks.filter(
-    (task) => categoryFilter === null || task.categoryId === categoryFilter,
-  );
+  const visibleTasks = tasks.filter(task =>
+    Boolean(task.archived) === (activeView === 'archive') &&
+    (categoryFilter === null || task.categoryId === categoryFilter) &&
+    (!statusFilter || task.status === statusFilter)
+  ).sort((a, b) => {
+    if (taskSort === 'title') return a.title.localeCompare(b.title, 'pt-BR');
+    if (taskSort === 'due') return (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999');
+    if (taskSort === 'priority') {
+      const ranks = { high: 3, medium: 2, low: 1 };
+      return (b.priority ? ranks[b.priority] : 0) - (a.priority ? ranks[a.priority] : 0);
+    }
+    return (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.id - b.id;
+  });
+  const displayedColumns = activeView === 'backlog' ? [columns[0]]
+    : activeView === 'archive' ? [{ label: 'Arquivadas', plannedDate: null }] : columns;
+
+  async function refreshWorkspace() {
+    await loadTasks(); await loadDashboard(); setRevision(value => value + 1);
+  }
+  async function workspaceAction(method: RemoteMethod, ...args: BridgeArgument[]): Promise<boolean> {
+    const response = await callBridge(method, ...args);
+    if (!response.ok) { setNotice(response.error.message); return false; }
+    await refreshWorkspace();
+    return true;
+  }
+  async function openTask(taskId: number) {
+    if (!workspace) { navigateToView('week'); setSelectedTaskId(taskId); return; }
+    const response = await callBridge<{task: Task}>(workspace.get_task, taskId);
+    if (!response.ok) { setNotice(response.error.message); return; }
+    if (!navigateToView(response.task.archived ? 'archive' : 'week')) return;
+    if (response.task.plannedDate) {
+      const day = new Date(`${response.task.plannedDate}T12:00:00`);
+      day.setDate(day.getDate() - (day.getDay() + 6) % 7); setWeekStart(day);
+    }
+    setTasks(current => [...current.filter(t => t.id !== taskId), response.task]);
+    setSelectedTaskId(taskId);
+  }
+  async function openSearchResult(result: SearchResult) {
+    if (result.kind === 'task') { await openTask(result.id); return; }
+    if (!noteBridge) return;
+    const response = await callBridge<{note: Note}>(noteBridge.get_note, result.id);
+    if (!response.ok) { setNotice(response.error.message); return; }
+    if (navigateToView('notes')) setRequestedNote(response.note);
+  }
+  function shiftWeek(amount: number) {
+    setWeekStart(current => { const next = new Date(current); next.setDate(next.getDate() + amount * 7); return next; });
+  }
+  useEffect(() => {
+    function shortcut(event: globalThis.KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      if (event.key.toLowerCase() === 'k') { event.preventDefault(); document.getElementById('global-search')?.focus(); }
+      if (event.shiftKey && event.key.toLowerCase() === 'n') {
+        event.preventDefault();
+        if (navigateToView('backlog')) window.setTimeout(() => document.getElementById('new-task-title')?.focus(), 0);
+      }
+      if (event.shiftKey && event.key.toLowerCase() === 'm') { event.preventDefault(); if (navigateToView('notes')) window.setTimeout(() => document.querySelector<HTMLButtonElement>('[data-new-note]')?.click(), 0); }
+      if (event.altKey && event.key === 'ArrowLeft') { event.preventDefault(); shiftWeek(-1); }
+      if (event.altKey && event.key === 'ArrowRight') { event.preventDefault(); shiftWeek(1); }
+      if (event.shiftKey && selectedTask && event.key === 'Enter') { event.preventDefault(); void handleToggleTask(selectedTask.id); }
+      if (event.shiftKey && selectedTask && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        if (selectedTask.activeWorkSessionId !== null && workspace) void workspaceAction(workspace.pause_session, selectedTask.id);
+        else void handleStartWorkSession(selectedTask.id);
+      }
+    }
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  });
 
   return (
     <main className="app-shell">
       <aside className="sidebar">
-        <img className="brand-logo" src={brandLogo} alt="taskMy" />
+        {theme === 'dark' ? (
+          <div className="brand-dark" role="img" aria-label="taskMy">
+            <img src={brandCat} alt="" />
+            <span aria-hidden="true">task<span>my</span></span>
+          </div>
+        ) : (
+          <img className="brand-logo" src={brandLogo} alt="taskMy" />
+        )}
         <p className="eyebrow">ORGANIZAÇÃO PESSOAL</p>
         <nav aria-label="Navegação principal">
           <button
             className={`nav-item ${activeView === 'dashboard' ? 'active' : ''}`}
             type="button"
-            onClick={() => setActiveView('dashboard')}
+            onClick={() => navigateToView('dashboard')}
           >
-            <span aria-hidden="true">⌂</span>
+            <span className="ui-emoji" aria-hidden="true">🏠</span>
             Visão geral
+          </button>
+          <button
+            className={`nav-item ${activeView === 'backlog' ? 'active' : ''}`}
+            type="button"
+            onClick={() => navigateToView('backlog')}
+          >
+            <span className="ui-emoji" aria-hidden="true">📥</span>
+            Backlog
           </button>
           <button
             className={`nav-item ${activeView === 'week' ? 'active' : ''}`}
             type="button"
-            onClick={() => setActiveView('week')}
+            onClick={() => navigateToView('week')}
           >
-            <span aria-hidden="true">▦</span>
+            <span className="ui-emoji" aria-hidden="true">🗓️</span>
             Semana
           </button>
           <button
             className={`nav-item ${activeView === 'notes' ? 'active' : ''}`}
             type="button"
-            onClick={() => setActiveView('notes')}
+            onClick={() => navigateToView('notes')}
           >
-            <span aria-hidden="true">✎</span>
+            <span className="ui-emoji" aria-hidden="true">📝</span>
             Notas
           </button>
+          <button className={`nav-item ${activeView === 'gifts' ? 'active' : ''}`}
+            type="button" onClick={() => navigateToView('gifts')}>
+            <span className="ui-emoji" aria-hidden="true">🎁</span>
+            Presentes
+          </button>
           <button
-            className="nav-item"
+            className={`nav-item ${activeView === 'archive' ? 'active' : ''}`}
             type="button"
-            onClick={() => setActiveView('week')}
+            onClick={() => navigateToView('archive')}
           >
-            <span aria-hidden="true">◫</span>
-            Backlog
+            <span className="ui-emoji" aria-hidden="true">🗃️</span>
+            Arquivadas
           </button>
           <button
             className={`nav-item ${activeView === 'trash' ? 'active' : ''}`}
             type="button"
-            onClick={() => setActiveView('trash')}
+            onClick={() => navigateToView('trash')}
           >
-            <span aria-hidden="true">♲</span>
+            <span className="ui-emoji" aria-hidden="true">🗑️</span>
             Lixeira
           </button>
           <button
             className={`nav-item ${activeView === 'settings' ? 'active' : ''}`}
             type="button"
-            onClick={() => setActiveView('settings')}
+            onClick={() => navigateToView('settings')}
           >
-            <span aria-hidden="true">⚙</span>
+            <span className="ui-emoji" aria-hidden="true">⚙️</span>
             Configurações
           </button>
         </nav>
@@ -908,16 +1084,20 @@ function App() {
         <DashboardPage
           dashboard={dashboard}
           loading={dashboardLoading}
-          onOpenWeek={() => setActiveView('week')}
+          onOpenWeek={() => navigateToView('week')}
+          onOpenTask={id => void openTask(id)}
+          onOpenGifts={id => {
+            if (navigateToView('gifts')) setRequestedGiftPersonId(id ?? null);
+          }}
         />
-      ) : activeView === 'week' ? (
+      ) : ['week', 'backlog', 'archive'].includes(activeView) ? (
       <section className="page-content" id="week">
         <header className="page-header">
           <div>
             <p className="eyebrow week-range-label">
               SEMANA DE {formatWeekRange(weekStart).toUpperCase()}
             </p>
-            <h1>Minha semana</h1>
+            <h1>{activeView === 'backlog' ? 'Backlog' : activeView === 'archive' ? 'Tarefas arquivadas' : 'Minha semana'}</h1>
           </div>
           <form className="capture-form" onSubmit={handleCreateTask}>
             <label htmlFor="new-task-title" className="sr-only">
@@ -937,8 +1117,18 @@ function App() {
         </header>
 
         <div className="week-toolbar">
-          <span className="spacer" />
-          <label className="category-filter" htmlFor="category-filter">
+          {activeView === 'week' && <div className="action-row">
+            <button type="button" aria-label="Semana anterior" onClick={() => shiftWeek(-1)}>← Anterior</button>
+            <button type="button" onClick={() => setWeekStart(getWeekStart())}>Esta semana</button>
+            <button type="button" aria-label="Próxima semana" onClick={() => shiftWeek(1)}>Próxima →</button>
+          </div>}
+          <label className="filter-control">Situação<select aria-label="Filtrar situação" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+            <option value="">Todas</option><option value="not_started">Não iniciadas</option><option value="in_progress">Em andamento</option><option value="completed">Concluídas</option>
+          </select></label>
+          <label className="filter-control">Ordenar<select aria-label="Ordenar tarefas" value={taskSort} onChange={e => setTaskSort(e.target.value)}>
+            <option value="manual">Ordem manual</option><option value="title">Título</option><option value="priority">Prioridade</option><option value="due">Prazo final</option>
+          </select></label>
+          <label className="filter-control" htmlFor="category-filter">
             <span>Filtrar</span>
             <select
               id="category-filter"
@@ -973,10 +1163,10 @@ function App() {
           Arraste uma tarefa entre as colunas ou selecione o dia no painel da tarefa.
         </p>
 
-        <div className="column-board">
-          {columns.map((column) => {
+        <div className={`column-board ${activeView !== 'week' ? 'single-column' : ''}`}>
+          {displayedColumns.map((column) => {
             const columnTasks = visibleTasks.filter(
-              (task) => task.plannedDate === column.plannedDate,
+              (task) => activeView === 'archive' || task.plannedDate === column.plannedDate,
             );
             return (
               <section
@@ -998,7 +1188,13 @@ function App() {
                   <span>{columnTasks.length}</span>
                 </div>
                 <div className="task-stack">
-                  {columnTasks.map((task) => (
+                  {columnTasks.map((task, taskIndex) => (
+                    <div key={task.id} onDragOver={event => event.preventDefault()} onDrop={event => {
+                      if (!workspace || activeView === 'archive') return;
+                      event.preventDefault(); event.stopPropagation();
+                      const dragged = Number(event.dataTransfer.getData('text/taskmy-id'));
+                      if (dragged > 0 && dragged !== task.id) void workspaceAction(workspace.move_task, dragged, column.plannedDate ?? '', taskIndex);
+                    }}>
                     <TaskCard
                       key={task.id}
                       task={task}
@@ -1014,6 +1210,11 @@ function App() {
                         );
                       }}
                     />
+                    {workspace && activeView !== 'archive' && taskSort === 'manual' && <div className="task-order-actions">
+                      <button type="button" aria-label={`Subir tarefa ${task.title}`} disabled={taskIndex === 0} onClick={() => void workspaceAction(workspace.move_task, task.id, column.plannedDate ?? '', taskIndex - 1)}>↑</button>
+                      <button type="button" aria-label={`Descer tarefa ${task.title}`} disabled={taskIndex === columnTasks.length - 1} onClick={() => void workspaceAction(workspace.move_task, task.id, column.plannedDate ?? '', taskIndex + 1)}>↓</button>
+                    </div>}
+                    </div>
                   ))}
                   {columnTasks.length === 0 && (
                     <p className="empty-state">Nenhuma tarefa aqui ainda.</p>
@@ -1024,16 +1225,102 @@ function App() {
           })}
         </div>
 
+      </section>
+      ) : activeView === 'notes' ? (
+        <section className="page-content">
+          <NotesPage
+            bridge={noteBridge}
+            requestedNote={requestedNote}
+            trashBridge={trashBridge}
+            categories={categories}
+            tasks={tasks.map((task) => ({ id: task.id, title: task.title }))}
+            onNotice={setNotice}
+            onError={setBridgeError}
+            onDirtyChange={setNoteHasUnsavedChanges}
+          />
+          {bridgeError && (
+            <div className="bridge-error notes-bridge-error" role="alert">
+              <strong>Não foi possível acessar as notas.</strong>
+              <span>{bridgeError}</span>
+            </div>
+          )}
+        </section>
+      ) : activeView === 'gifts' ? (
+        <GiftsPage bridge={giftBridge} onDirtyChange={setGiftHasUnsavedChanges} initialPersonId={requestedGiftPersonId} />
+      ) : activeView === 'trash' ? (
+        <TrashPage
+          items={trashItems}
+          loading={trashLoading}
+          onRestore={(item) => void handleRestoreTrashItem(item)}
+          onDelete={async item => {
+            if (item.kind === 'gift' || item.kind === 'gift_person') {
+              if (!giftBridge) return false;
+              const response = await callBridge(giftBridge.delete_item, item.kind, item.id, true);
+              if (!response.ok) { setNotice(response.error.message); return false; }
+              await loadTrash();
+              setNotice('Item excluído permanentemente.');
+              return true;
+            }
+            if (!workspace) return false;
+            if (!await workspaceAction(workspace.delete_item, item.kind, item.id, true)) return false;
+            await loadTrash();
+            setNotice('Item excluído permanentemente.');
+            return true;
+          }}
+        />
+      ) : activeView === 'settings' ? (
+        <SettingsPage
+          bridge={backupBridge}
+          workspace={workspace}
+          applicationVersion={info?.version ?? ''}
+          onDataChanged={refreshWorkspace}
+          onRestoreCategory={async id => {
+            if (workspace && await workspaceAction(workspace.restore_category, id)) { await loadCategories(); return true; }
+            return false;
+          }}
+          theme={theme}
+          appearanceAvailable={appearanceBridge !== null}
+          onThemeChange={handleThemeChange}
+          categories={categories}
+          onCreateCategory={handleCreateCategory}
+          onUpdateCategory={handleUpdateCategory}
+          onArchiveCategory={handleArchiveCategory}
+          onRestored={handleBackupRestored}
+        />
+      ) : (
+        <section className="page-content">
+          <GlobalSearchPage
+            query={submittedSearch || searchQuery.trim()}
+            results={searchResults}
+            loading={searchLoading}
+            onOpen={result => void openSearchResult(result)}
+          />
+          {bridgeError && (
+            <div className="bridge-error search-bridge-error" role="alert">
+              <strong>Não foi possível realizar a busca.</strong>
+              <span>{bridgeError}</span>
+            </div>
+          )}
+        </section>
+      )}
+
         {selectedTask && (
           <div
             className="task-detail-backdrop"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget) {
-                setSelectedTaskId(null);
+                closeSelectedTask();
               }
             }}
           >
             <TaskDetails
+              workspace={workspace}
+              workspaceAction={workspaceAction}
+              revision={revision}
+              onRefresh={refreshWorkspace}
+              onNotice={setNotice}
+              onToggleTask={handleToggleTask}
+              onDirtyChange={setTaskHasUnsavedChanges}
               task={selectedTask}
               columns={columns}
               subtaskTitle={subtaskTitle}
@@ -1049,61 +1336,18 @@ function App() {
               onStartWorkSession={handleStartWorkSession}
               onStopWorkSession={handleStopWorkSession}
               onMoveToTrash={handleMoveTaskToTrash}
-              onClose={() => setSelectedTaskId(null)}
+              onClose={closeSelectedTask}
             />
           </div>
         )}
-      </section>
-      ) : activeView === 'notes' ? (
-        <section className="page-content">
-          <NotesPage
-            bridge={noteBridge}
-            trashBridge={trashBridge}
-            categories={categories}
-            tasks={tasks.map((task) => ({ id: task.id, title: task.title }))}
-            onNotice={setNotice}
-            onError={setBridgeError}
-          />
-          {bridgeError && (
-            <div className="bridge-error notes-bridge-error" role="alert">
-              <strong>Não foi possível acessar as notas.</strong>
-              <span>{bridgeError}</span>
-            </div>
-          )}
-        </section>
-      ) : activeView === 'trash' ? (
-        <TrashPage
-          items={trashItems}
-          loading={trashLoading}
-          onRestore={(item) => void handleRestoreTrashItem(item)}
-        />
-      ) : activeView === 'settings' ? (
-        <SettingsPage
-          bridge={backupBridge}
-          theme={theme}
-          appearanceAvailable={appearanceBridge !== null}
-          onThemeChange={handleThemeChange}
-          categories={categories}
-          onCreateCategory={handleCreateCategory}
-          onUpdateCategory={handleUpdateCategory}
-          onArchiveCategory={handleArchiveCategory}
-        />
-      ) : (
-        <section className="page-content">
-          <GlobalSearchPage
-            query={submittedSearch || searchQuery.trim()}
-            results={searchResults}
-            loading={searchLoading}
-          />
-          {bridgeError && (
-            <div className="bridge-error search-bridge-error" role="alert">
-              <strong>Não foi possível realizar a busca.</strong>
-              <span>{bridgeError}</span>
-            </div>
-          )}
-        </section>
-      )}
 
+      {info && !info.welcomeDismissed && workspace && <div className="welcome-banner" role="status">
+        <strong>Bem-vinda ao taskMy</strong><p>Suas tarefas e notas ficam neste computador e funcionam sem internet. Use os backups para proteger e transferir seus dados.</p>
+        <button type="button" onClick={async () => {
+          const response = await callBridge(workspace.dismiss_welcome);
+          if (response.ok) setInfo({ ...info, welcomeDismissed: true }); else setNotice(response.error.message);
+        }}>Começar</button>
+      </div>}
       {notice && (
         <button
           className="notice"
@@ -1148,7 +1392,7 @@ function TaskCard({
   }
 
   function handleCardKeyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.key === 'Enter' || event.key === ' ') {
+    if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault();
       selectCard();
     }
@@ -1218,7 +1462,7 @@ function TaskCard({
         <div className="task-alerts" aria-label="Alertas da tarefa">
           {task.planningMissed && (
             <span className="planning-missed-label">
-              <span aria-hidden="true">⚠</span> Planejamento perdido
+              <span className="ui-emoji" aria-hidden="true">⚠️</span> Planejamento perdido
             </span>
           )}
           {task.overdue && (
@@ -1233,6 +1477,7 @@ function TaskCard({
 }
 
 function TaskDetails({
+  workspace, workspaceAction, revision, onRefresh, onNotice, onToggleTask, onDirtyChange,
   task,
   columns,
   categories,
@@ -1250,6 +1495,13 @@ function TaskDetails({
   onMoveToTrash,
   onClose,
 }: {
+  workspace: WorkspaceBridge | null;
+  workspaceAction: (method: RemoteMethod, ...args: BridgeArgument[]) => Promise<boolean>;
+  revision: number;
+  onRefresh: () => Promise<void>;
+  onNotice: (message: string) => void;
+  onToggleTask: (taskId: number) => void;
+  onDirtyChange: (dirty: boolean) => void;
   task: Task;
   columns: WeekColumn[];
   categories: Category[];
@@ -1273,6 +1525,9 @@ function TaskDetails({
   onMoveToTrash: (taskId: number) => void;
   onClose: () => void;
 }) {
+  const [editingSubtask, setEditingSubtask] = useState<number | null>(null);
+  const [editedSubtaskTitle, setEditedSubtaskTitle] = useState('');
+  const [previewDescription, setPreviewDescription] = useState(false);
   const sessionIsActive = task.activeWorkSessionId !== null;
   const anotherSessionIsActive =
     activeTaskId !== null && activeTaskId !== task.id;
@@ -1303,9 +1558,19 @@ function TaskDetails({
   ]);
 
   useEffect(() => {
+    onDirtyChange(detailTitle !== task.title || description !== (task.description ?? '') ||
+      priority !== (task.priority ?? '') || plannedTime !== (task.plannedTimeMinutes === null ? '' : String(task.plannedTimeMinutes)));
+    return () => onDirtyChange(false);
+  }, [detailTitle, description, priority, plannedTime, task, onDirtyChange]);
+
+  useEffect(() => {
     function closeOnEscape(event: globalThis.KeyboardEvent) {
-      if (event.key === 'Escape') {
-        onClose();
+      if (event.key === 'Escape') { event.preventDefault(); onClose(); }
+      if (event.key === 'Tab') {
+        const controls = Array.from(document.querySelectorAll<HTMLElement>('.task-details button:not(:disabled), .task-details input:not(:disabled), .task-details select:not(:disabled), .task-details textarea:not(:disabled), .task-details a[href]'));
+        const first = controls[0]; const last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
       }
     }
 
@@ -1345,6 +1610,14 @@ function TaskDetails({
             <span aria-hidden="true">×</span>
           </button>
         </div>
+        <div className="action-row">
+          <button type="button" onClick={() => onToggleTask(task.id)}>{task.status === 'completed' ? 'Reabrir tarefa' : 'Concluir tarefa'}</button>
+          {workspace && task.status === 'not_started' && <button type="button" onClick={() => void workspaceAction(workspace.mark_in_progress, task.id)}>Marcar em andamento</button>}
+          {workspace && <button type="button" disabled={sessionIsActive} onClick={async () => {
+            if (await workspaceAction(workspace.archive_task, task.id, !task.archived)) onClose();
+          }}>{task.archived ? 'Restaurar do arquivo' : 'Arquivar tarefa'}</button>}
+        </div>
+        {task.createdAt && <small>Criada em {new Date(task.createdAt).toLocaleString('pt-BR')}{task.completedAt ? ` · Concluída em ${new Date(task.completedAt).toLocaleString('pt-BR')}` : ''}</small>}
         <form className="task-detail-form" onSubmit={handleDetailsSubmit}>
           <label className="detail-field" htmlFor="task-title">
             <span>Título</span>
@@ -1365,6 +1638,8 @@ function TaskDetails({
               placeholder="Adicione contexto, links ou uma lista em Markdown"
             />
             <small>A descrição aceita formatação Markdown.</small>
+            <button type="button" onClick={() => setPreviewDescription(value => !value)}>{previewDescription ? 'Fechar visualização' : 'Visualizar descrição'}</button>
+            {previewDescription && <div className="markdown-preview"><ReactMarkdown>{description}</ReactMarkdown></div>}
           </label>
           <div className="detail-field-row">
             <label className="detail-field" htmlFor="task-priority">
@@ -1414,6 +1689,7 @@ function TaskDetails({
               onPlan(task.id, event.target.value || null)
             }
           >
+            {task.plannedDate && !columns.some(c => c.plannedDate === task.plannedDate) && <option value={task.plannedDate}>{formatShortDate(task.plannedDate)}</option>}
             {columns.map((column) => (
               <option key={column.label} value={column.plannedDate ?? ''}>
                 {column.label}
@@ -1421,6 +1697,8 @@ function TaskDetails({
             ))}
           </select>
         </label>
+        <label className="planning-control">Outra data planejada<input type="date" aria-label="Data planejada" value={task.plannedDate ?? ''} onChange={event => onPlan(task.id, event.target.value || null)} /></label>
+        {task.plannedDate && task.dueDate && task.plannedDate > task.dueDate && <p role="status">⚠ A data planejada é posterior ao prazo final.</p>}
         <label className="planning-control" htmlFor="task-due-date">
           <span>Prazo final</span>
           <input
@@ -1452,8 +1730,8 @@ function TaskDetails({
                   {task.category} (arquivada)
                 </option>
               )}
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
+            {categories.filter(category => !category.archived || category.id === task.categoryId).map((category) => (
+              <option key={category.id} value={category.id} disabled={category.archived}>
                 {category.emoji} {category.name}
               </option>
             ))}
@@ -1478,7 +1756,7 @@ function TaskDetails({
             type="button"
             disabled={
               !sessionIsActive &&
-              (anotherSessionIsActive || task.status === 'completed')
+              (anotherSessionIsActive || task.status === 'completed' || Boolean(task.archived))
             }
             onClick={() =>
               sessionIsActive
@@ -1514,7 +1792,7 @@ function TaskDetails({
         <div className="detail-alerts" role="status">
           {task.planningMissed && (
             <span>
-              <span aria-hidden="true">⚠</span> Planejamento perdido
+              <span className="ui-emoji" aria-hidden="true">⚠️</span> Planejamento perdido
             </span>
           )}
           {task.overdue && (
@@ -1525,6 +1803,7 @@ function TaskDetails({
         </div>
       )}
 
+      {workspace && <WorkSessions bridge={workspace} taskId={task.id} active={sessionIsActive} revision={revision} onChanged={onRefresh} onNotice={onNotice} />}
       <div className="subtask-section">
         <div className="subtask-heading">
           <strong>Subtarefas</strong>
@@ -1534,7 +1813,7 @@ function TaskDetails({
         </div>
         {task.subtasks.length > 0 ? (
           <ul className="subtask-list">
-            {task.subtasks.map((subtask) => (
+            {task.subtasks.map((subtask, index) => (
               <li key={subtask.id}>
                 <button
                   className={`subtask-toggle ${subtask.completed ? 'is-complete' : ''}`}
@@ -1547,6 +1826,16 @@ function TaskDetails({
                   </span>
                   {subtask.title}
                 </button>
+                {workspace && <div className="action-row">
+                  <button type="button" aria-label={`Editar subtarefa ${subtask.title}`} onClick={() => { setEditingSubtask(subtask.id); setEditedSubtaskTitle(subtask.title); }}>Editar</button>
+                  <button type="button" aria-label={`Remover subtarefa ${subtask.title}`} onClick={() => void workspaceAction(workspace.remove_subtask, task.id, subtask.id)}>Remover</button>
+                  <button type="button" aria-label={`Subir subtarefa ${subtask.title}`} disabled={index === 0} onClick={() => void workspaceAction(workspace.move_subtask, task.id, subtask.id, -1)}>↑</button>
+                  <button type="button" aria-label={`Descer subtarefa ${subtask.title}`} disabled={index === task.subtasks.length - 1} onClick={() => void workspaceAction(workspace.move_subtask, task.id, subtask.id, 1)}>↓</button>
+                </div>}
+                {workspace && editingSubtask === subtask.id && <form onSubmit={async event => {
+                  event.preventDefault();
+                  if (await workspaceAction(workspace.edit_subtask, task.id, subtask.id, editedSubtaskTitle)) setEditingSubtask(null);
+                }}><input aria-label="Editar título da subtarefa" required value={editedSubtaskTitle} onChange={e => setEditedSubtaskTitle(e.target.value)} /><button type="submit">Salvar subtarefa</button><button type="button" onClick={() => setEditingSubtask(null)}>Cancelar</button></form>}
               </li>
             ))}
           </ul>

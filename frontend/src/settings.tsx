@@ -1,3 +1,4 @@
+import { DataTransfer } from './data-transfer';
 import { useEffect, useState, type FormEvent } from 'react';
 
 import {
@@ -9,6 +10,7 @@ import {
   type BackupSettings,
   type Category,
   type Theme,
+  type WorkspaceBridge,
 } from './bridge';
 
 type CategorySettingsProps = {
@@ -21,6 +23,7 @@ type CategorySettingsProps = {
     emoji: string,
   ) => Promise<boolean>;
   onArchive: (categoryId: number) => Promise<boolean>;
+  onRestore: (categoryId: number) => Promise<boolean>;
 };
 
 type AppearanceSettingsProps = {
@@ -119,6 +122,7 @@ function CategorySettings({
   onCreate,
   onUpdate,
   onArchive,
+  onRestore,
 }: CategorySettingsProps) {
   const [name, setName] = useState('');
   const [color, setColor] = useState('#7A8B99');
@@ -223,7 +227,7 @@ function CategorySettings({
                 style={{ backgroundColor: category.color }}
                 aria-hidden="true"
               />
-              <strong>{category.name}</strong>
+              <strong>{category.name}{category.archived ? " (arquivada)" : ""}</strong>
             </span>
             <span className="category-settings-actions">
               <button type="button" onClick={() => beginEdit(category)}>
@@ -231,9 +235,9 @@ function CategorySettings({
               </button>
               <button
                 type="button"
-                onClick={() => void handleArchive(category)}
+                onClick={() => category.archived ? void onRestore(category.id) : void handleArchive(category)}
               >
-                Arquivar
+                {category.archived ? 'Restaurar categoria' : 'Arquivar'}
               </button>
             </span>
           </li>
@@ -247,6 +251,7 @@ function CategorySettings({
 }
 
 export function SettingsPage({
+  workspace, applicationVersion, onDataChanged, onRestoreCategory,
   bridge,
   theme,
   appearanceAvailable,
@@ -255,7 +260,12 @@ export function SettingsPage({
   onCreateCategory,
   onUpdateCategory,
   onArchiveCategory,
+  onRestored,
 }: {
+  workspace: WorkspaceBridge | null;
+  applicationVersion: string;
+  onDataChanged: () => Promise<void>;
+  onRestoreCategory: (id: number) => Promise<boolean>;
   bridge: BackupBridge | null;
   theme: Theme;
   appearanceAvailable: boolean;
@@ -264,6 +274,7 @@ export function SettingsPage({
   onCreateCategory: CategorySettingsProps['onCreate'];
   onUpdateCategory: CategorySettingsProps['onUpdate'];
   onArchiveCategory: CategorySettingsProps['onArchive'];
+  onRestored: () => Promise<void>;
 }) {
   const [settings, setSettings] = useState<BackupSettings | null>(null);
   const [automaticEnabled, setAutomaticEnabled] = useState(true);
@@ -311,7 +322,7 @@ export function SettingsPage({
         if (active) setLoading(false);
       });
 
-    return () => {
+  return () => {
       active = false;
     };
   }, [bridge]);
@@ -421,6 +432,7 @@ export function SettingsPage({
         setError(response.error.message);
         return;
       }
+      await onRestored();
       setError('');
       setValidatedManifest(null);
       setRestorePath('');
@@ -437,6 +449,15 @@ export function SettingsPage({
     } finally {
       setRestoring(false);
     }
+  }
+
+    async function choosePath(kind: string) {
+    if (!workspace) return;
+    const response = await callBridge<{path: string}>(workspace.choose_path, kind);
+    if (!response.ok) { setError(response.error.message); return; }
+    if (!response.path) return;
+    if (kind === 'directory') setDirectory(response.path);
+    else { setRestorePath(response.path); setValidatedManifest(null); }
   }
 
   return (
@@ -472,6 +493,7 @@ export function SettingsPage({
               onCreate={onCreateCategory}
               onUpdate={onUpdateCategory}
               onArchive={onArchiveCategory}
+              onRestore={onRestoreCategory}
             />
             <form className="settings-card" onSubmit={handleSave}>
               <div className="settings-card-heading">
@@ -498,6 +520,7 @@ export function SettingsPage({
                 rodando em segundo plano.
               </p>
 
+              {workspace && <button className="secondary-button" type="button" onClick={() => void choosePath('directory')}>Escolher pasta de backups</button>}
               <label className="backup-directory" htmlFor="backup-directory">
                 <span>Pasta dos backups</span>
                 <input
@@ -563,6 +586,7 @@ export function SettingsPage({
                 depois a substitui pelo backup escolhido.
               </p>
 
+              {workspace && <button className="secondary-button" type="button" onClick={() => void choosePath('backup')}>Selecionar arquivo de backup</button>}
               <label className="backup-directory" htmlFor="restore-path">
                 <span>Arquivo de backup</span>
                 <input
@@ -573,7 +597,7 @@ export function SettingsPage({
                     setValidatedManifest(null);
                   }}
                   placeholder="/caminho/arquivo.taskmy-backup"
-                  disabled={!bridge || restoring}
+                  disabled={!bridge || restoring || validating}
                 />
               </label>
 
@@ -625,7 +649,7 @@ export function SettingsPage({
           </div>
 
           <aside className="backup-guidance" aria-labelledby="backup-help-title">
-            <span className="backup-guidance-icon" aria-hidden="true">⌂</span>
+            <span className="backup-guidance-icon ui-emoji" aria-hidden="true">🏠</span>
             <h2 id="backup-help-title">Onde salvar?</h2>
             <p>
               A pasta padrão ajuda em caso de corrupção ou alteração acidental.
@@ -642,6 +666,8 @@ export function SettingsPage({
 
       {message && <p className="settings-message" role="status">{message}</p>}
       {error && <p className="settings-error" role="alert">{error}</p>}
+      {workspace && <DataTransfer bridge={workspace} onChanged={onDataChanged} />}
+      <section className="settings-card"><h2>Sobre o taskMy</h2><p>Versão {applicationVersion || 'em desenvolvimento'} · Linux</p><p>Aplicativo pessoal e offline. Seus dados ficam neste computador.</p><h3>Atalhos</h3><ul><li>Ctrl + K: buscar</li><li>Ctrl + Shift + N: nova tarefa</li><li>Ctrl + Shift + M: nova nota</li><li>Ctrl + Alt + ← ou →: navegar entre semanas</li><li>Ctrl + Shift + S: iniciar ou pausar a tarefa aberta</li><li>Ctrl + Shift + Enter: concluir ou reabrir a tarefa aberta</li><li>Esc: fechar detalhes</li></ul></section>
     </section>
   );
 }

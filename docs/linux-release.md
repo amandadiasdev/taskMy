@@ -49,13 +49,24 @@ software rendering, waits for the desktop event loop, and verifies that the
 application creates an isolated SQLite database. It uses the real executable,
 Qt WebEngine, frontend files, and database without mocks.
 
-## Current boundary
+## Debian package
 
-This artifact is a distribution bundle, not the final installer. The following
-work remains for the installation phase:
+After building the executable, run `./scripts/build_debian_package.sh`.
+The result is `dist/linux/taskmy_0.1.0_amd64.deb` on an x86-64 build machine.
+The package includes the executable under `/opt/taskmy`, a `/usr/bin/taskmy`
+launcher, desktop entry, and application icons. It declares native runtime
+libraries as package dependencies and does not require Python or Node.js.
 
-- select and build the Ubuntu and Debian-compatible installer format;
-- register the desktop entry and icon during installation;
-- validate installation on a clean supported Linux system;
-- validate manual update and data preservation;
-- provide a clear uninstall flow that preserves user data by default.
+Open the package in the system's graphical package installer to install it.
+Launch taskMy from the application menu. To update, close taskMy and install the
+newer package. Database migrations run on the next launch. Remove taskMy through
+the system package manager to uninstall the program. User data and backups under
+`~/.local/share/taskMy` remain untouched, including when purging the package.
+
+## Validation boundary
+
+The executable and package are built locally. An isolated extraction verifies
+that the packaged executable opens and creates its own database without the
+source checkout or development Python on its path. This does not replace testing
+installation, updates, graphical launcher registration, and removal on a clean
+supported Ubuntu/Debian system. No minimum distribution version is certified yet.

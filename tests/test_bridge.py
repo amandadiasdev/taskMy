@@ -56,6 +56,25 @@ class TaskBridgeIntegrationTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.temporary_directory.cleanup()
 
+    def test_normal_actions_cannot_modify_a_trashed_task(self) -> None:
+        from backend.application.trash_use_cases import MoveTaskToTrash
+
+        task = self.repository.create("Recoverable task")
+        task = self.repository.add_subtask(task.id, "Preserve this step")
+        MoveTaskToTrash(self.repository).execute(task.id)
+        original = self.repository.get_trashed(task.id)
+        responses = [
+            self.bridge.plan_task(task.id, "2026-09-08"),
+            self.bridge.set_due_date(task.id, "2026-09-09"),
+            self.bridge.add_subtask(task.id, "Unexpected step"),
+            self.bridge.toggle_subtask(task.id, task.subtasks[0].id),
+        ]
+        for payload in responses:
+            response = json.loads(payload)
+            self.assertFalse(response["ok"], response)
+            self.assertEqual(response["error"]["code"], "task_not_found")
+        self.assertEqual(self.repository.get_trashed(task.id), original)
+
     def test_bridge_returns_completed_task_as_json(self) -> None:
         task = self.repository.create("Finish task")
 

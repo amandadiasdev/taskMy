@@ -28,8 +28,8 @@ class SQLiteTaskRepository:
         with self._database.connect() as connection:
             cursor = connection.execute(
                 """
-                INSERT INTO tasks (title, status, created_at)
-                VALUES (?, ?, ?)
+                INSERT INTO tasks (title, status, created_at, sort_order)
+                VALUES (?, ?, ?, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM tasks WHERE planned_date IS NULL AND trashed_at IS NULL AND archived_at IS NULL))
                 """,
                 (task.title, task.status.value, created_at.isoformat()),
             )
@@ -193,7 +193,7 @@ class SQLiteTaskRepository:
                 """
                 SELECT *
                 FROM tasks
-                WHERE trashed_at IS NULL
+                WHERE trashed_at IS NULL AND archived_at IS NULL
                   AND (
                     planned_date IS NULL
                     OR planned_date BETWEEN ? AND ?
@@ -211,9 +211,68 @@ class SQLiteTaskRepository:
     def list_dashboard_tasks(self) -> list[Task]:
         with self._database.connect() as connection:
             rows = connection.execute(
-                "SELECT * FROM tasks WHERE trashed_at IS NULL ORDER BY id"
+                "SELECT * FROM tasks WHERE trashed_at IS NULL AND archived_at IS NULL ORDER BY id"
             ).fetchall()
             return [self._row_to_task(connection, row) for row in rows]
+
+    def list_all_tasks(self, archived: bool = False) -> list[Task]:
+        with self._database.connect() as connection:
+            rows = connection.execute(
+                "SELECT * FROM tasks WHERE trashed_at IS NULL "
+                "AND (archived_at IS NOT NULL) = ? ORDER BY sort_order, id",
+                (int(archived),),
+            ).fetchall()
+            return [self._row_to_task(connection, row) for row in rows]
+
+    def welcome_dismissed(self) -> bool:
+        with self._database.connect() as connection:
+            return bool(connection.execute("SELECT welcome_dismissed FROM interface_settings WHERE id = 1").fetchone()[0])
+
+    def dismiss_welcome(self) -> None:
+        with self._database.connect() as connection:
+            connection.execute("UPDATE interface_settings SET welcome_dismissed = 1 WHERE id = 1")
+
+    def archive_task(self, task_id: int, archived: bool) -> None:
+        with self._database.connect() as connection:
+            connection.execute(
+                "UPDATE tasks SET archived_at = ? WHERE id = ? AND trashed_at IS NULL",
+                (datetime.now(timezone.utc).isoformat() if archived else None, task_id),
+            )
+
+    def restore_category(self, category_id: int) -> None:
+        with self._database.connect() as connection:
+            cursor = connection.execute(
+                "UPDATE categories SET archived = 0, updated_at = ? WHERE id = ?",
+                (datetime.now(timezone.utc).isoformat(), category_id),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("A categoria não foi encontrada.")
+
+    def delete_item(self, kind: str, item_id: int) -> None:
+        table = {"task": "tasks", "note": "notes"}[kind]
+        with self._database.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if kind == "task":
+                if connection.execute("SELECT 1 FROM work_sessions WHERE task_id = ?", (item_id,)).fetchone():
+                    raise ValueError("Tarefas com registros de tempo devem ser preservadas. Você pode restaurar ou arquivar esta tarefa.")
+            cursor = connection.execute(f"DELETE FROM {table} WHERE id = ? AND trashed_at IS NOT NULL", (item_id,))
+            if cursor.rowcount != 1:
+                raise ValueError("Somente itens da lixeira podem ser excluídos permanentemente.")
+
+    def move_task(self, task_id: int, planned_date: str | None, position: int) -> None:
+        with self._database.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            ids = [row["id"] for row in connection.execute(
+                "SELECT id FROM tasks WHERE planned_date IS ? AND id != ? "
+                "AND trashed_at IS NULL AND archived_at IS NULL ORDER BY sort_order, id",
+                (planned_date, task_id),
+            )]
+            ids.insert(min(position, len(ids)), task_id)
+            for index, item_id in enumerate(ids):
+                connection.execute(
+                    "UPDATE tasks SET planned_date = ?, sort_order = ? WHERE id = ?",
+                    (planned_date, index, item_id),
+                )
 
     def list_trashed(self) -> list[Task]:
         with self._database.connect() as connection:
@@ -240,7 +299,7 @@ class SQLiteTaskRepository:
                 """
                 SELECT *
                 FROM tasks
-                WHERE trashed_at IS NULL
+                WHERE trashed_at IS NULL AND archived_at IS NULL
                   AND title LIKE ? ESCAPE '!' COLLATE NOCASE
                 ORDER BY created_at DESC, id DESC
                 """,
@@ -286,11 +345,11 @@ class SQLiteTaskRepository:
         )
         with self._database.connect() as connection:
             connection.execute(
-                "UPDATE tasks SET planned_date = ? WHERE id = ?",
+                "UPDATE tasks SET planned_date = ? WHERE id = ? AND trashed_at IS NULL",
                 (planned_date_value, task_id),
             )
             row = connection.execute(
-                "SELECT * FROM tasks WHERE id = ?",
+                "SELECT * FROM tasks WHERE id = ? AND trashed_at IS NULL",
                 (task_id,),
             ).fetchone()
             return self._row_to_task(connection, row) if row else None
@@ -299,11 +358,11 @@ class SQLiteTaskRepository:
         due_date_value = due_date.isoformat() if due_date else None
         with self._database.connect() as connection:
             connection.execute(
-                "UPDATE tasks SET due_date = ? WHERE id = ?",
+                "UPDATE tasks SET due_date = ? WHERE id = ? AND trashed_at IS NULL",
                 (due_date_value, task_id),
             )
             row = connection.execute(
-                "SELECT * FROM tasks WHERE id = ?",
+                "SELECT * FROM tasks WHERE id = ? AND trashed_at IS NULL",
                 (task_id,),
             ).fetchone()
             return self._row_to_task(connection, row) if row else None
@@ -315,7 +374,7 @@ class SQLiteTaskRepository:
     ) -> Task | None:
         with self._database.connect() as connection:
             task_row = connection.execute(
-                "SELECT * FROM tasks WHERE id = ?",
+                "SELECT * FROM tasks WHERE id = ? AND trashed_at IS NULL",
                 (task_id,),
             ).fetchone()
             if task_row is None:
@@ -346,7 +405,7 @@ class SQLiteTaskRepository:
                 (*category_values, task_id),
             )
             updated_row = connection.execute(
-                "SELECT * FROM tasks WHERE id = ?",
+                "SELECT * FROM tasks WHERE id = ? AND trashed_at IS NULL",
                 (task_id,),
             ).fetchone()
             return self._row_to_task(connection, updated_row)
@@ -355,7 +414,7 @@ class SQLiteTaskRepository:
         subtask = Subtask.create(title)
         with self._database.connect() as connection:
             task_row = connection.execute(
-                "SELECT * FROM tasks WHERE id = ?",
+                "SELECT * FROM tasks WHERE id = ? AND trashed_at IS NULL",
                 (task_id,),
             ).fetchone()
             if task_row is None:
@@ -363,17 +422,17 @@ class SQLiteTaskRepository:
 
             connection.execute(
                 """
-                INSERT INTO subtasks (task_id, title)
-                VALUES (?, ?)
+                INSERT INTO subtasks (task_id, title, sort_order)
+                VALUES (?, ?, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM subtasks WHERE task_id = ?))
                 """,
-                (task_id, subtask.title),
+                (task_id, subtask.title, task_id),
             )
             return self._row_to_task(connection, task_row)
 
     def toggle_subtask(self, task_id: int, subtask_id: int) -> Task | None:
         with self._database.connect() as connection:
             task_row = connection.execute(
-                "SELECT * FROM tasks WHERE id = ?",
+                "SELECT * FROM tasks WHERE id = ? AND trashed_at IS NULL",
                 (task_id,),
             ).fetchone()
             if task_row is None:
@@ -396,6 +455,23 @@ class SQLiteTaskRepository:
             )
             return updated_task
 
+    def save_subtasks(self, task: Task) -> None:
+        with self._database.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            ids = [subtask.id for subtask in task.subtasks]
+            existing = connection.execute(
+                "SELECT id FROM subtasks WHERE task_id = ?", (task.id,)
+            ).fetchall()
+            for row in existing:
+                if row["id"] not in ids:
+                    connection.execute("DELETE FROM subtasks WHERE id = ?", (row["id"],))
+            for position, subtask in enumerate(task.subtasks):
+                connection.execute(
+                    "UPDATE subtasks SET title = ?, completed = ?, sort_order = ? "
+                    "WHERE id = ? AND task_id = ?",
+                    (subtask.title, int(subtask.completed), position, subtask.id, task.id),
+                )
+
     def get_active_work_session(self) -> WorkSession | None:
         with self._database.connect() as connection:
             row = connection.execute(
@@ -408,6 +484,84 @@ class SQLiteTaskRepository:
                 """
             ).fetchone()
             return self._row_to_work_session(row) if row else None
+
+    def list_session_records(self, task_id: int) -> list[dict]:
+        with self._database.connect() as connection:
+            return [{
+                "id": row["id"], "startedAt": row["started_at"],
+                "endedAt": row["ended_at"], "paused": bool(row["paused"]),
+                "groupId": row["session_group_id"] or row["id"],
+                "historicalCategory": row["historical_category"],
+            } for row in connection.execute(
+                "SELECT * FROM work_sessions WHERE task_id = ? ORDER BY started_at, id", (task_id,)
+            )]
+
+    @staticmethod
+    def _check_overlap(connection, started_at, ended_at, excluded_id=0):
+        for row in connection.execute(
+            "SELECT id, started_at, ended_at FROM work_sessions WHERE id != ?", (excluded_id,)
+        ):
+            other_start = _parse_datetime(row["started_at"])
+            other_end = _parse_datetime(row["ended_at"]) if row["ended_at"] else None
+            if (ended_at is None or other_start < ended_at) and (other_end is None or started_at < other_end):
+                raise ValueError("Este intervalo se sobrepõe a outra sessão de trabalho.")
+
+    def save_interval(self, session: WorkSession) -> None:
+        with self._database.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            self._check_overlap(connection, session.started_at, session.ended_at, session.id)
+            if session.id:
+                cursor = connection.execute(
+                    "UPDATE work_sessions SET started_at = ?, ended_at = ? "
+                    "WHERE id = ? AND task_id = ? AND ended_at IS NOT NULL",
+                    (session.started_at.isoformat(), session.ended_at.isoformat(), session.id, session.task_id),
+                )
+                if cursor.rowcount != 1:
+                    raise ValueError("Encerre a sessão antes de corrigir seu intervalo.")
+            else:
+                connection.execute(
+                    "INSERT INTO work_sessions (task_id, started_at, ended_at, historical_category) "
+                    "VALUES (?, ?, ?, ?)",
+                    (session.task_id, session.started_at.isoformat(), session.ended_at.isoformat(), session.historical_category),
+                )
+
+    def pause_session(self, task_id: int, now: datetime) -> None:
+        with self._database.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT * FROM work_sessions WHERE task_id = ? AND ended_at IS NULL", (task_id,)
+            ).fetchone()
+            if row is None:
+                raise ValueError("Esta tarefa não possui sessão ativa.")
+            self._row_to_work_session(row).stop(now)
+            connection.execute(
+                "UPDATE work_sessions SET ended_at = ?, paused = 1, "
+                "session_group_id = COALESCE(session_group_id, id) WHERE id = ?",
+                (now.isoformat(), row["id"]),
+            )
+
+    def resume_session(self, task_id: int, now: datetime) -> None:
+        with self._database.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT * FROM work_sessions WHERE task_id = ? AND paused = 1 ORDER BY id DESC LIMIT 1", (task_id,)
+            ).fetchone()
+            if row is None:
+                raise ValueError("Não há uma sessão pausada para retomar.")
+            self._check_overlap(connection, now, None)
+            connection.execute("UPDATE work_sessions SET paused = 0 WHERE id = ?", (row["id"],))
+            connection.execute(
+                "INSERT INTO work_sessions (task_id, started_at, historical_category, session_group_id) "
+                "VALUES (?, ?, ?, ?)",
+                (task_id, now.isoformat(), row["historical_category"], row["session_group_id"] or row["id"]),
+            )
+            connection.execute("UPDATE tasks SET status = 'in_progress' WHERE id = ?", (task_id,))
+
+    def finish_paused_session(self, task_id: int) -> None:
+        with self._database.connect() as connection:
+            cursor = connection.execute("UPDATE work_sessions SET paused = 0 WHERE task_id = ? AND paused = 1", (task_id,))
+            if cursor.rowcount == 0:
+                raise ValueError("Não há uma sessão pausada para encerrar.")
 
     def get_active_work_session_for_task(
         self,
@@ -438,6 +592,9 @@ class SQLiteTaskRepository:
             if active_row is not None:
                 raise ActiveWorkSessionExists()
 
+            if connection.execute("SELECT 1 FROM work_sessions WHERE task_id = ? AND paused = 1", (task.id,)).fetchone():
+                raise ActiveWorkSessionExists()
+            self._check_overlap(connection, session.started_at, None)
             cursor = connection.execute(
                 """
                 UPDATE tasks
@@ -567,6 +724,7 @@ class SQLiteTaskRepository:
             subtasks=subtasks,
             work_sessions=work_sessions,
             sort_order=row["sort_order"],
+            archived_at=_parse_datetime(row["archived_at"]) if row["archived_at"] else None,
         )
 
     @staticmethod

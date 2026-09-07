@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import os
 import sqlite3
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 
-LATEST_SCHEMA_VERSION = 11
+LATEST_SCHEMA_VERSION = 14
 
 
 def default_database_path() -> Path:
@@ -22,15 +24,19 @@ class SQLiteDatabase:
     def __init__(self, path: Path) -> None:
         self.path = path
 
-    def connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self.path)
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA foreign_keys = ON")
-        return connection
+    @contextmanager
+    def connect(self) -> Iterator[sqlite3.Connection]:
+        with closing(sqlite3.connect(self.path)) as connection:
+            connection.row_factory = sqlite3.Row
+            connection.execute("PRAGMA foreign_keys = ON")
+            with connection:
+                yield connection
 
     def initialize(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as connection:
+            # DDL needs an explicit transaction to roll back a failed migration.
+            connection.execute("BEGIN IMMEDIATE")
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -90,6 +96,73 @@ class SQLiteDatabase:
 
             if current_version < 11:
                 self._apply_schema_v11(connection)
+
+            if current_version < 12:
+                self._apply_schema_v12(connection)
+
+            if current_version < 13:
+                self._apply_schema_v13(connection)
+
+            if current_version < 14:
+                self._apply_schema_v14(connection)
+
+    @staticmethod
+    def _apply_schema_v14(connection: sqlite3.Connection) -> None:
+        connection.execute("""
+            ALTER TABLE gift_people ADD COLUMN birthday TEXT NOT NULL DEFAULT ''
+            CHECK (birthday = '' OR (
+                birthday GLOB '[0-1][0-9]-[0-3][0-9]'
+                AND substr(birthday, 1, 2) BETWEEN '01' AND '12'
+                AND substr(birthday, 4, 2) BETWEEN '01' AND
+                    CASE substr(birthday, 1, 2)
+                        WHEN '02' THEN '29'
+                        WHEN '04' THEN '30' WHEN '06' THEN '30'
+                        WHEN '09' THEN '30' WHEN '11' THEN '30'
+                        ELSE '31'
+                    END
+            ))
+        """)
+        connection.execute(
+            "INSERT INTO schema_migrations (version, applied_at) "
+            "VALUES (14, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))"
+        )
+
+    @staticmethod
+    def _apply_schema_v13(connection: sqlite3.Connection) -> None:
+        connection.execute(
+            "CREATE TABLE gift_people (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "name TEXT NOT NULL CHECK (length(trim(name)) > 0), trashed_at TEXT)"
+        )
+        connection.execute(
+            "CREATE TABLE gift_ideas (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "person_id INTEGER NOT NULL REFERENCES gift_people(id) ON DELETE CASCADE, "
+            "title TEXT NOT NULL CHECK (length(trim(title)) > 0), "
+            "link TEXT NOT NULL DEFAULT '', observation TEXT NOT NULL DEFAULT '', "
+            "image_data_url TEXT NOT NULL DEFAULT '', trashed_at TEXT)"
+        )
+        connection.execute("CREATE INDEX gift_ideas_person_id ON gift_ideas(person_id)")
+        connection.execute(
+            "INSERT INTO schema_migrations (version, applied_at) "
+            "VALUES (13, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))"
+        )
+
+    @staticmethod
+    def _apply_schema_v12(connection: sqlite3.Connection) -> None:
+        connection.execute("ALTER TABLE tasks ADD COLUMN archived_at TEXT")
+        connection.execute(
+            "ALTER TABLE work_sessions ADD COLUMN paused INTEGER NOT NULL DEFAULT 0 "
+            "CHECK (paused IN (0, 1))"
+        )
+        connection.execute("ALTER TABLE work_sessions ADD COLUMN session_group_id INTEGER")
+        connection.execute(
+            "CREATE TABLE interface_settings (id INTEGER PRIMARY KEY CHECK (id = 1), "
+            "welcome_dismissed INTEGER NOT NULL DEFAULT 0 CHECK (welcome_dismissed IN (0, 1)))"
+        )
+        connection.execute("INSERT INTO interface_settings (id) VALUES (1)")
+        connection.execute(
+            "INSERT INTO schema_migrations (version, applied_at) "
+            "VALUES (12, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))"
+        )
 
     @staticmethod
     def _apply_schema_v1(connection: sqlite3.Connection) -> None:

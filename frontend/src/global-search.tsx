@@ -4,10 +4,12 @@ export function GlobalSearchPage({
   query,
   results,
   loading,
+  onOpen,
 }: {
   query: string;
   results: SearchResult[];
   loading: boolean;
+  onOpen: (result: SearchResult) => void;
 }) {
   const taskCount = results.filter((result) => result.kind === 'task').length;
   const noteCount = results.length - taskCount;
@@ -39,12 +41,12 @@ export function GlobalSearchPage({
           <ul className="global-search-results">
             {results.map((result) => (
               <li key={`${result.kind}-${result.id}`}>
-                <article className="global-search-result">
+                <button type="button" className="global-search-result" onClick={() => onOpen(result)}>
                   <span className={`result-kind is-${result.kind}`}>
                     {result.kind === 'task' ? 'Tarefa' : 'Nota'}
                   </span>
                   <strong>{result.title}</strong>
-                </article>
+                </button>
               </li>
             ))}
           </ul>

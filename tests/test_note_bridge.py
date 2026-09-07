@@ -20,6 +20,7 @@ from backend.infrastructure.markdown_note_file_gateway import (
 from backend.infrastructure.sqlite_database import SQLiteDatabase
 from backend.infrastructure.sqlite_note_repository import SQLiteNoteRepository
 from backend.infrastructure.sqlite_task_repository import SQLiteTaskRepository
+from backend.application.trash_use_cases import MoveTaskToTrash
 from backend.presentation.note_bridge import NoteBridge
 
 
@@ -60,6 +61,38 @@ class NoteBridgeIntegrationTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.temporary_directory.cleanup()
+
+    def test_edit_preserves_existing_inactive_references(self) -> None:
+        category = self.task_repository.create_category("University", "#6C63FF")
+        task = self.task_repository.create("Research")
+        created = json.loads(self.bridge.create_note(
+            "Research notes", "Original", str(category.id), str(task.id),
+        ))["note"]
+        self.task_repository.archive_category(category.id)
+        MoveTaskToTrash(self.task_repository).execute(task.id)
+
+        updated = json.loads(self.bridge.update_note(
+            str(created["id"]), "Research notes", "Revised text",
+            str(category.id), str(task.id),
+        ))
+
+        self.assertTrue(updated["ok"], updated)
+        persisted = self.note_repository.get(created["id"])
+        self.assertEqual(persisted.content_markdown, "Revised text")
+        self.assertEqual(persisted.category_id, category.id)
+        self.assertEqual(persisted.task_id, task.id)
+
+        # Inactive references remain unavailable for new associations.
+        for category_id, task_id, code in [
+            (str(category.id), "", "archived_category"),
+            ("", str(task.id), "task_not_found"),
+        ]:
+            with self.subTest(code=code):
+                rejected = json.loads(self.bridge.create_note(
+                    "New note", "Text", category_id, task_id,
+                ))
+                self.assertFalse(rejected["ok"])
+                self.assertEqual(rejected["error"]["code"], code)
 
     def test_bridge_creates_and_lists_an_independent_markdown_note(self) -> None:
         created = json.loads(

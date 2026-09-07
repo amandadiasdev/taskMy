@@ -7,6 +7,7 @@ import shutil
 import sqlite3
 import tempfile
 import uuid
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
@@ -49,6 +50,42 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _parse_manifest(data: object) -> BackupManifest:
+    if not isinstance(data, dict):
+        raise InvalidBackupPackage("The backup manifest must be an object.")
+    try:
+        for key in ("format_version", "schema_version"):
+            if type(data[key]) is not int or data[key] < 1:
+                raise ValueError(f"Invalid {key}.")
+        for key in (
+            "application_version", "created_at", "installation_id",
+            "kind", "database_sha256",
+        ):
+            if not isinstance(data[key], str) or not data[key].strip():
+                raise ValueError(f"Invalid {key}.")
+        created_at = _parse_datetime(data["created_at"])
+        if created_at.utcoffset() is None:
+            raise ValueError("The backup timestamp must include a timezone.")
+        manifest = BackupManifest(
+            format_version=data["format_version"],
+            application_version=data["application_version"],
+            schema_version=data["schema_version"],
+            created_at=created_at,
+            installation_id=data["installation_id"],
+            kind=BackupKind(data["kind"]),
+            database_sha256=data["database_sha256"],
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise InvalidBackupPackage("The backup manifest is invalid.") from error
+    if manifest.format_version != BACKUP_FORMAT_VERSION:
+        raise InvalidBackupPackage("The backup format is not supported.")
+    if manifest.schema_version > LATEST_SCHEMA_VERSION:
+        raise InvalidBackupPackage(
+            "The backup database is newer than this application."
+        )
+    return manifest
 
 
 class SQLiteBackupSettingsRepository:
@@ -214,8 +251,8 @@ class TaskMyBackupStore:
                     raise InvalidBackupPackage(
                         "The backup package is incomplete."
                     )
-                manifest_data = json.loads(
-                    archive.read(MANIFEST_ARCHIVE_NAME).decode("utf-8")
+                manifest = _parse_manifest(
+                    json.loads(archive.read(MANIFEST_ARCHIVE_NAME).decode("utf-8"))
                 )
                 with tempfile.TemporaryDirectory(
                     prefix="taskmy-backup-validation-"
@@ -224,11 +261,15 @@ class TaskMyBackupStore:
                     with archive.open(DATABASE_ARCHIVE_NAME) as source:
                         with database_path.open("wb") as destination:
                             shutil.copyfileobj(source, destination)
-                    if _sha256(database_path) != manifest_data["database_sha256"]:
+                    if _sha256(database_path) != manifest.database_sha256:
                         raise InvalidBackupPackage(
                             "The backup database checksum is invalid."
                         )
                     schema_version = self._read_schema_version(database_path)
+                    if schema_version != manifest.schema_version:
+                        raise InvalidBackupPackage(
+                            "The backup schema metadata does not match its database."
+                        )
                     self._validate_required_tables(
                         database_path,
                         schema_version,
@@ -248,30 +289,7 @@ class TaskMyBackupStore:
                 "The backup package could not be validated."
             ) from error
 
-        if manifest_data["format_version"] != BACKUP_FORMAT_VERSION:
-            raise InvalidBackupPackage("The backup format is not supported.")
-        if schema_version != manifest_data["schema_version"]:
-            raise InvalidBackupPackage(
-                "The backup schema metadata does not match its database."
-            )
-        if schema_version > LATEST_SCHEMA_VERSION:
-            raise InvalidBackupPackage(
-                "The backup database is newer than this application."
-            )
-        try:
-            return BackupManifest(
-                format_version=manifest_data["format_version"],
-                application_version=manifest_data["application_version"],
-                schema_version=manifest_data["schema_version"],
-                created_at=_parse_datetime(manifest_data["created_at"]),
-                installation_id=manifest_data["installation_id"],
-                kind=BackupKind(manifest_data["kind"]),
-                database_sha256=manifest_data["database_sha256"],
-            )
-        except (KeyError, TypeError, ValueError) as error:
-            raise InvalidBackupPackage(
-                "The backup manifest is invalid."
-            ) from error
+        return manifest
 
     def restore(self, path: str) -> BackupManifest:
         try:
@@ -324,7 +342,7 @@ class TaskMyBackupStore:
 
     def _create_database_snapshot(self, destination: Path) -> None:
         with self._database.connect() as source:
-            with sqlite3.connect(destination) as target:
+            with closing(sqlite3.connect(destination)) as target:
                 source.backup(target)
 
     @staticmethod
@@ -340,7 +358,7 @@ class TaskMyBackupStore:
 
     @staticmethod
     def _read_schema_version(path: Path) -> int:
-        with sqlite3.connect(path) as connection:
+        with closing(sqlite3.connect(path)) as connection:
             check = connection.execute("PRAGMA quick_check").fetchone()[0]
             if check != "ok":
                 raise InvalidBackupPackage(
@@ -353,31 +371,106 @@ class TaskMyBackupStore:
 
     @staticmethod
     def _validate_required_tables(path: Path, schema_version: int) -> None:
-        required_tables = {
-            "schema_migrations",
-            "tasks",
-            "subtasks",
+        required_columns = {
+            "schema_migrations": {"version", "applied_at"},
+            "tasks": {
+                "id", "title", "status", "planned_date", "category",
+                "category_color", "sort_order", "created_at", "completed_at",
+            },
+            "subtasks": {"id", "task_id", "title", "completed", "sort_order"},
         }
+        if schema_version >= 2:
+            required_columns["tasks"].add("due_date")
         if schema_version >= 3:
-            required_tables.add("work_sessions")
+            required_columns["work_sessions"] = {
+                "id", "task_id", "started_at", "ended_at", "historical_category",
+            }
         if schema_version >= 4:
-            required_tables.add("categories")
+            required_columns["tasks"].add("category_id")
+            required_columns["categories"] = {
+                "id", "name", "color", "archived", "created_at", "updated_at",
+            }
         if schema_version >= 5:
-            required_tables.add("notes")
+            required_columns["notes"] = {
+                "id", "title", "content_markdown", "category_id", "task_id",
+                "created_at", "updated_at",
+            }
+        if schema_version >= 6:
+            required_columns["notes"].update({"pinned", "archived"})
+        if schema_version >= 7:
+            required_columns["tasks"].update({
+                "description", "priority", "planned_time_minutes",
+            })
+        if schema_version >= 8:
+            required_columns["tasks"].add("trashed_at")
+            required_columns["notes"].add("trashed_at")
         if schema_version >= 9:
-            required_tables.add("backup_settings")
+            required_columns["backup_settings"] = {
+                "id", "automatic_enabled", "directory", "installation_id",
+                "last_automatic_backup_at",
+            }
+        if schema_version >= 10:
+            required_columns["categories"].add("emoji")
         if schema_version >= 11:
-            required_tables.add("appearance_settings")
+            required_columns["appearance_settings"] = {"id", "theme"}
+        if schema_version >= 12:
+            required_columns["tasks"].add("archived_at")
+            required_columns["work_sessions"].update({"paused", "session_group_id"})
+            required_columns["interface_settings"] = {"id", "welcome_dismissed"}
+        if schema_version >= 13:
+            required_columns["gift_people"] = {"id", "name", "trashed_at"}
+            required_columns["gift_ideas"] = {
+                "id", "person_id", "title", "link", "observation", "image_data_url", "trashed_at",
+            }
+        if schema_version >= 14:
+            required_columns["gift_people"].add("birthday")
 
-        with sqlite3.connect(path) as connection:
-            rows = connection.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'table'"
-            ).fetchall()
-        existing_tables = {row[0] for row in rows}
-        if not required_tables.issubset(existing_tables):
-            raise InvalidBackupPackage(
-                "The backup database is missing required taskMy data."
-            )
+        with closing(sqlite3.connect(path)) as connection:
+            if connection.execute("PRAGMA foreign_key_check").fetchone():
+                raise InvalidBackupPackage(
+                    "The backup database contains broken references."
+                )
+            for table, columns in required_columns.items():
+                existing_columns = {
+                    row[1]
+                    for row in connection.execute(f"PRAGMA table_info({table})")
+                }
+                if not columns.issubset(existing_columns):
+                    raise InvalidBackupPackage(
+                        "The backup database is missing required taskMy data."
+                    )
+            if schema_version >= 3:
+                indexes = connection.execute("PRAGMA index_list(work_sessions)")
+                if not any(
+                    row[1] == "one_active_work_session" and row[2] and row[4]
+                    for row in indexes
+                ):
+                    raise InvalidBackupPackage(
+                        "The backup is missing the active work-session constraint."
+                    )
+            if schema_version >= 11:
+                appearance = connection.execute(
+                    "SELECT theme FROM appearance_settings WHERE id = 1"
+                ).fetchone()
+                if appearance is None or appearance[0] not in {"light", "dark"}:
+                    raise InvalidBackupPackage(
+                        "The backup is missing valid appearance settings."
+                    )
+            if schema_version >= 12:
+                interface = connection.execute(
+                    "SELECT welcome_dismissed FROM interface_settings WHERE id = 1"
+                ).fetchone()
+                if interface is None or interface[0] not in (0, 1):
+                    raise InvalidBackupPackage("The backup is missing valid interface settings.")
+                invalid_session = connection.execute(
+                    "SELECT 1 FROM work_sessions s WHERE "
+                    "(s.paused = 1 AND s.ended_at IS NULL) OR "
+                    "(s.session_group_id IS NOT NULL AND NOT EXISTS "
+                    "(SELECT 1 FROM work_sessions root WHERE root.id = s.session_group_id "
+                    "AND root.task_id = s.task_id)) LIMIT 1"
+                ).fetchone()
+                if invalid_session:
+                    raise InvalidBackupPackage("The backup contains an invalid paused session.")
 
 
 __all__ = [

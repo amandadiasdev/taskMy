@@ -66,6 +66,13 @@ def _optional_identifier(value: str) -> int | None:
 class NoteBridge(QObject):
     """Small JSON seam between the React notes view and note use cases."""
 
+    @Slot(int, result=str)
+    def get_note(self, note_id: int) -> str:
+        try:
+            return _success(note=self._list_notes.get(note_id).to_dict())
+        except NoteNotFound:
+            return _failure("note_not_found", "A nota não foi encontrada.")
+
     def __init__(
         self,
         create_note: CreateNote,

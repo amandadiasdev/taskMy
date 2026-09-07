@@ -42,8 +42,11 @@ export type DashboardTask = {
 };
 
 export type Dashboard = {
+  days: { date: string; tasks: (DashboardTask & { planned: boolean; due: boolean; completed: boolean })[] }[];
+  birthdays: { id: number; name: string; date: string; daysUntil: number }[];
   pendingTasks: number;
   completedTasks: number;
+  inProgressTasks: number;
   planningMissedTasks: DashboardTask[];
   overdueTasks: DashboardTask[];
   totalActualTimeSeconds: number;
@@ -51,11 +54,40 @@ export type Dashboard = {
 };
 
 export type TrashItem = {
-  kind: 'task' | 'note';
+  kind: 'task' | 'note' | 'gift' | 'gift_person';
   id: number;
   title: string;
   trashedAt: string;
 };
+
+export type GiftPerson = { id: number; name: string; birthday: string };
+
+export type GiftIdea = {
+  id: number;
+  person_id: number;
+  title: string;
+  link: string;
+  observation: string;
+  image_data_url: string;
+};
+
+export type GiftBridge = {
+  list_people: RemoteMethod;
+  save_person: RemoteMethod;
+  list_gifts: RemoteMethod;
+  save_gift: RemoteMethod;
+  choose_image: RemoteMethod;
+  open_link: RemoteMethod;
+  list_trash: RemoteMethod;
+  move_to_trash: RemoteMethod;
+  restore_item: RemoteMethod;
+  delete_item: RemoteMethod;
+};
+
+export async function connectGiftBridge(): Promise<GiftBridge | null> {
+  const channel = await connectChannel();
+  return (channel.objects.taskMyGiftBridge as GiftBridge) ?? null;
+}
 
 export type BackupSettings = {
   automaticEnabled: boolean;
@@ -90,8 +122,8 @@ export type BackupRestoration = {
   recoveryBackup: BackupFile;
 };
 
-type BridgeArgument = string | number | boolean;
-type RemoteMethod = (
+export type BridgeArgument = string | number | boolean;
+export type RemoteMethod = (
   ...argumentsWithCallback: [...BridgeArgument[], callback: (payload: string) => void]
 ) => void;
 
@@ -114,6 +146,7 @@ export type TaskBridge = {
 };
 
 export type NoteBridge = {
+  get_note: RemoteMethod;
   list_notes: RemoteMethod;
   list_archived_notes: RemoteMethod;
   search_notes: RemoteMethod;
@@ -270,21 +303,76 @@ export function callBridge<T>(
   method: RemoteMethod,
   ...argumentsToSend: BridgeArgument[]
 ): Promise<BridgeResponse<T>> {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     try {
       method(...argumentsToSend, (payload: string) => {
         try {
-          resolve(JSON.parse(payload) as BridgeResponse<T>);
-        } catch (error) {
-          reject(
-            error instanceof Error
-              ? error
-              : new Error('A ponte desktop retornou dados inválidos.'),
-          );
+          const response = JSON.parse(payload) as BridgeResponse<T>;
+          if (!response || typeof response !== 'object' ||
+              typeof response.ok !== 'boolean' ||
+              (!response.ok && (!response.error ||
+                typeof response.error.code !== 'string' ||
+                typeof response.error.message !== 'string'))) {
+            throw new Error('Invalid desktop response');
+          }
+          resolve(response);
+        } catch {
+          resolve({
+            ok: false,
+            error: {
+              code: 'invalid_bridge_response',
+              message: 'O aplicativo retornou uma resposta inválida. Confira os dados antes de tentar novamente.',
+            },
+          });
         }
       });
-    } catch (error) {
-      reject(error instanceof Error ? error : new Error(String(error)));
+    } catch {
+      resolve({
+        ok: false,
+        error: {
+          code: 'bridge_call_failed',
+          message: 'Não foi possível comunicar com o aplicativo. Confira os dados antes de tentar novamente.',
+        },
+      });
     }
   });
+}
+
+export type WorkInterval = {
+  id: number;
+  groupId: number;
+  startedAt: string;
+  endedAt: string | null;
+  paused: boolean;
+  historicalCategory: string | null;
+};
+
+export type WorkspaceBridge = {
+  list_tasks: RemoteMethod;
+  get_task: RemoteMethod;
+  move_task: RemoteMethod;
+  archive_task: RemoteMethod;
+  mark_in_progress: RemoteMethod;
+  edit_subtask: RemoteMethod;
+  remove_subtask: RemoteMethod;
+  move_subtask: RemoteMethod;
+  list_sessions: RemoteMethod;
+  save_interval: RemoteMethod;
+  pause_session: RemoteMethod;
+  resume_session: RemoteMethod;
+  finish_paused_session: RemoteMethod;
+  delete_item: RemoteMethod;
+  list_categories: RemoteMethod;
+  restore_category: RemoteMethod;
+  get_info: RemoteMethod;
+  dismiss_welcome: RemoteMethod;
+  choose_path: RemoteMethod;
+  export_data: RemoteMethod;
+  preview_task_import: RemoteMethod;
+  import_tasks: RemoteMethod;
+};
+
+export async function connectWorkspaceBridge(): Promise<WorkspaceBridge | null> {
+  const channel = await connectChannel();
+  return (channel.objects.taskMyWorkspaceBridge as WorkspaceBridge) ?? null;
 }

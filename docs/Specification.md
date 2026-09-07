@@ -175,6 +175,18 @@ O controle de conclusão MUST ser clicável. Um clique no checkbox ou botão de 
 - **FR-DAT-05 MUST** exportar tarefas e notas para Markdown legível.
 - **FR-DAT-06 MUST** não sincronizar automaticamente os dados entre computadores no MVP.
 
+## 4.11 Gift lists
+
+- **FR-GFT-01 MUST** provide a separate Presentes tab with one list per person.
+- **FR-GFT-02 MUST** allow creating and renaming people and creating and editing gift ideas.
+- **FR-GFT-03 MUST** require a gift name and accept an optional web link, observation, and one image.
+- **FR-GFT-04 MUST** accept local PNG, JPEG, and WebP images up to 5 MB and 20 million pixels; images must remain available without the original file.
+- **FR-GFT-05 MUST** allow enlarging images and opening HTTP or HTTPS links in the system browser.
+- **FR-GFT-06 MUST** move removed ideas and lists to the recoverable trash. Restoring a list preserves its ideas and their earlier removal states.
+- **FR-GFT-07 MUST** require confirmation for permanent deletion. Deleting a person permanently also deletes that person's ideas.
+- **FR-GFT-08 MUST** preserve gift lists and images through application restart, backup restoration, and full JSON export.
+- **FR-GFT-09 MUST** warn before abandoning unsaved edits and support the existing light and dark themes.
+
 # 5. Business rules
 
 - **BR-01** Uma tarefa pode estar no backlog ou ter uma única data planejada por vez.
@@ -438,6 +450,8 @@ Deve listar notas, permitir busca, fixação, arquivamento, categorização e cr
 ## Editor de nota
 
 Deve permitir título, conteúdo Markdown simples, categoria opcional e vínculo opcional com uma tarefa.
+Notas existentes devem abrir em modo de visualização. A ação “Editar nota” deve ficar no canto superior direito, com ícone de lápis e texto visível. Durante a edição, a ação “Visualizar nota” deve ficar no canto superior direito do campo de conteúdo Markdown, com espaço suficiente para não sobrepor a barra de rolagem.
+Mover uma nota para a lixeira deve abrir uma confirmação visual do próprio aplicativo. A confirmação deve informar que a nota sairá das listas ativas, continuará restaurável e oferecer as ações “Cancelar” e “Mover para a lixeira”.
 
 ## Dashboard
 
@@ -548,6 +562,15 @@ O formato final do pacote Linux será validado durante o protótipo de distribui
 - O aplicativo deverá explicar a diferença entre remover o programa e remover os dados.
 
 # 15. Dashboard
+
+## Daily overview and birthdays (approved update)
+
+The first sections show tasks planned or due today and in the next two calendar
+days, followed by birthdays in the next 30 days. Each birthday belongs to a
+person in Presentes and stores an optional day and month. Clicking a task opens
+its details; clicking a birthday opens that person's gift list. Existing metrics
+and overdue lists remain below these sections. See ADR 0011 for date and migration
+rules.
 
 A dashboard do MVP deve responder:
 

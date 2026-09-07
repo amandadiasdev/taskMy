@@ -7,7 +7,7 @@
     "build": "tsc -b && vite build",
     "dev": "vite",
     "preview": "vite preview",
-    "test": "tsc --ignoreConfig src/note-library.ts --outDir .test-dist --target ES2022 --module ESNext --moduleResolution Bundler --skipLibCheck && node tests/note-library.test.mjs"
+    "test": "tsc --ignoreConfig src/note-library.ts src/dates.ts --outDir .test-dist --target ES2022 --module ESNext --moduleResolution Bundler --skipLibCheck && node --test tests/*.test.mjs"
   },
   "dependencies": {
     "react": "^19.2.8",

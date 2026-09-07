@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import ReactMarkdown from 'react-markdown';
 import {
   callBridge,
@@ -84,13 +84,17 @@ export function NotesPage({
   tasks,
   onNotice,
   onError,
+  onDirtyChange,
+  requestedNote,
 }: {
+  requestedNote?: Note | null;
   bridge: NoteBridge | null;
   trashBridge: TrashBridge | null;
   categories: Category[];
   tasks: TaskOption[];
   onNotice: (message: string) => void;
   onError: (message: string) => void;
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const [notes, setNotes] = useState<Note[]>([]);
   const [selectedNoteId, setSelectedNoteId] = useState<number | null>(null);
@@ -99,8 +103,29 @@ export function NotesPage({
   const [editorMode, setEditorMode] = useState<EditorMode>('preview');
   const [loading, setLoading] = useState(false);
   const [transferring, setTransferring] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const [categoryFilter, setCategoryFilter] = useState('');
   const [showArchived, setShowArchived] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [trashConfirmationOpen, setTrashConfirmationOpen] = useState(false);
+  const selectedNote = notes.find((note) => note.id === selectedNoteId);
+  const originalDraft = selectedNote ? draftFromNote(selectedNote) : emptyDraft;
+  const dirty = view === 'editor' && (
+    draft.title !== originalDraft.title ||
+    draft.contentMarkdown !== originalDraft.contentMarkdown ||
+    draft.categoryId !== originalDraft.categoryId ||
+    draft.taskId !== originalDraft.taskId
+  );
+
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
+
+  function canDiscardDraft(): boolean {
+    return !dirty || window.confirm('Descartar as alterações não salvas desta nota?');
+  }
 
   const loadNotes = useCallback(async () => {
     if (!bridge) return;
@@ -137,7 +162,15 @@ export function NotesPage({
     void loadNotes();
   }, [loadNotes]);
 
+  useEffect(() => {
+    if (!requestedNote) return;
+    setShowArchived(requestedNote.archived);
+    setNotes(current => [requestedNote, ...current.filter(note => note.id !== requestedNote.id)]);
+    openNote(requestedNote);
+  }, [requestedNote]);
+
   function openNote(note: Note) {
+    setTrashConfirmationOpen(false);
     setSelectedNoteId(note.id);
     setDraft(draftFromNote(note));
     setEditorMode('preview');
@@ -145,6 +178,7 @@ export function NotesPage({
   }
 
   function startNewNote() {
+    setTrashConfirmationOpen(false);
     setShowArchived(false);
     setSearchQuery('');
     setSelectedNoteId(null);
@@ -154,12 +188,13 @@ export function NotesPage({
   }
 
   function returnToLibrary() {
+    setTrashConfirmationOpen(false);
     setSelectedNoteId(null);
     setDraft(emptyDraft);
     setView('library');
   }
 
-  function storeNote(note: Note) {
+  function storeNote(note: Note, replaceDraft = true) {
     setNotes((current) =>
       [note, ...current.filter((item) => item.id !== note.id)].sort(
         (first, second) =>
@@ -168,11 +203,12 @@ export function NotesPage({
       ),
     );
     setSelectedNoteId(note.id);
-    setDraft(draftFromNote(note));
+    if (replaceDraft) setDraft(draftFromNote(note));
     setView('editor');
   }
 
   function showNoteList(archived: boolean) {
+    setTrashConfirmationOpen(false);
     setShowArchived(archived);
     setSelectedNoteId(null);
     setDraft(emptyDraft);
@@ -180,6 +216,7 @@ export function NotesPage({
   }
 
   function changeSearchQuery(value: string) {
+    setTrashConfirmationOpen(false);
     setSearchQuery(value);
     setSelectedNoteId(null);
     setDraft(emptyDraft);
@@ -255,7 +292,7 @@ export function NotesPage({
         onNotice(response.error.message);
         return;
       }
-      storeNote(response.note);
+      storeNote(response.note, false);
       onNotice(response.note.pinned ? 'Nota fixada.' : 'Nota desafixada.');
     } catch (error) {
       onNotice(
@@ -265,7 +302,7 @@ export function NotesPage({
   }
 
   async function archiveNote() {
-    if (!bridge || selectedNoteId === null) return;
+    if (!bridge || selectedNoteId === null || !canDiscardDraft()) return;
 
     try {
       const response = await callBridge<{ note: Note }>(
@@ -316,15 +353,13 @@ export function NotesPage({
     }
   }
 
-  async function moveNoteToTrash() {
+  function requestMoveNoteToTrash() {
+    if (!trashBridge || selectedNoteId === null || !canDiscardDraft()) return;
+    setTrashConfirmationOpen(true);
+  }
+
+  async function confirmMoveNoteToTrash() {
     if (!trashBridge || selectedNoteId === null) return;
-    const selectedNote = notes.find((note) => note.id === selectedNoteId);
-    if (
-      !selectedNote ||
-      !window.confirm(`Mover a nota ${selectedNote.title} para a lixeira?`)
-    ) {
-      return;
-    }
 
     try {
       const response = await callBridge<{ item: TrashItem }>(
@@ -351,7 +386,9 @@ export function NotesPage({
 
   async function saveNote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!bridge) return;
+    if (!bridge || savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
 
     const categoryId = draft.categoryId === null ? '' : String(draft.categoryId);
     const taskId = draft.taskId === null ? '' : String(draft.taskId);
@@ -388,6 +425,9 @@ export function NotesPage({
           ? error.message
           : 'Não foi possível salvar a nota.',
       );
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   }
 
@@ -396,12 +436,11 @@ export function NotesPage({
     !categories.some((category) => category.id === draft.categoryId);
   const selectedTaskIsUnavailable =
     draft.taskId !== null && !tasks.some((task) => task.id === draft.taskId);
-  const selectedNote = notes.find((note) => note.id === selectedNoteId);
   const selectedCategory = categories.find(
     (category) => category.id === draft.categoryId,
   );
   const selectedTask = tasks.find((task) => task.id === draft.taskId);
-  const library = buildNoteLibrary(notes, categories);
+  const library = buildNoteLibrary(notes.filter(note => !categoryFilter || (categoryFilter === 'none' ? note.categoryId === null : note.categoryId === Number(categoryFilter))), categories);
 
   if (view === 'library') {
     return (
@@ -426,7 +465,7 @@ export function NotesPage({
             <button
               className="primary-button"
               type="button"
-              onClick={startNewNote}
+              data-new-note onClick={startNewNote}
               disabled={!bridge || transferring}
             >
               + Nova nota
@@ -451,6 +490,7 @@ export function NotesPage({
               placeholder="Pesquisar notas"
               disabled={!bridge}
             />
+            <label className="filter-control">Categoria<select aria-label="Filtrar notas por categoria" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}><option value="">Todas</option><option value="none">Sem categoria</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}{category.archived ? ' (arquivada)' : ''}</option>)}</select></label>
             <div className="note-list-tabs" aria-label="Filtrar notas">
               <button
                 type="button"
@@ -565,13 +605,15 @@ export function NotesPage({
     <section
       className="notes-page note-editor-page"
       aria-labelledby="note-document-title"
+      aria-busy={saving}
+      inert={saving}
     >
       <form className="note-editor" onSubmit={saveNote}>
         <div className="note-editor-toolbar">
           <button
             className="note-back-button"
             type="button"
-            onClick={returnToLibrary}
+            onClick={() => { if (canDiscardDraft()) returnToLibrary(); }}
           >
             <span aria-hidden="true">‹</span> Todas as notas
           </button>
@@ -617,10 +659,33 @@ export function NotesPage({
               <button
                 className="danger-button"
                 type="button"
-                onClick={() => void moveNoteToTrash()}
+                aria-label="Mover nota para a lixeira"
+                title="Retirar esta nota das listas ativas"
+                onClick={requestMoveNoteToTrash}
                 disabled={!trashBridge}
               >
-                Lixeira
+                Mover para a lixeira
+              </button>
+            )}
+            {!showArchived && editorMode === 'preview' && (
+              <button
+                className="secondary-button note-edit-action"
+                type="button"
+                aria-label="Editar nota"
+                title="Abrir os campos para editar esta nota"
+                onClick={() => setEditorMode('write')}
+              >
+                <span className="ui-emoji" aria-hidden="true">✏️</span>
+                Editar nota
+              </button>
+            )}
+            {!showArchived && editorMode === 'write' && (
+              <button
+                className="primary-button"
+                type="submit"
+                disabled={!bridge || saving}
+              >
+                {saving ? 'Salvando...' : selectedNote ? 'Salvar alterações' : 'Salvar nota'}
               </button>
             )}
           </div>
@@ -669,36 +734,6 @@ export function NotesPage({
           </div>
         </div>
 
-        {!showArchived && (
-          <div className="note-mode-toolbar" aria-label="Modo da nota">
-            <button
-              type="button"
-              className={editorMode === 'write' ? 'is-active' : ''}
-              aria-pressed={editorMode === 'write'}
-              onClick={() => setEditorMode('write')}
-            >
-              Editar Markdown
-            </button>
-            <button
-              type="button"
-              className={editorMode === 'preview' ? 'is-active' : ''}
-              aria-pressed={editorMode === 'preview'}
-              onClick={() => setEditorMode('preview')}
-            >
-              Visualizar
-            </button>
-            {editorMode === 'write' && (
-              <button
-                className="primary-button"
-                type="submit"
-                disabled={!bridge}
-              >
-                Salvar
-              </button>
-            )}
-          </div>
-        )}
-
         {editorMode === 'write' && !showArchived ? (
           <div className="note-writing-area">
             <div className="note-reference-fields">
@@ -723,7 +758,7 @@ export function NotesPage({
                       Categoria arquivada
                     </option>
                   )}
-                  {categories.map((category) => (
+                  {categories.filter(category => !category.archived || category.id === draft.categoryId).map((category) => (
                     <option key={category.id} value={category.id}>
                       {category.emoji} {category.name}
                     </option>
@@ -761,23 +796,31 @@ export function NotesPage({
               </label>
             </div>
 
-            <label
-              className="note-field note-markdown-field"
-              htmlFor="note-content"
-            >
-              <span>Conteúdo Markdown</span>
-              <textarea
-                id="note-content"
-                value={draft.contentMarkdown}
-                onChange={(event) =>
-                  setDraft((current) => ({
-                    ...current,
-                    contentMarkdown: event.target.value,
-                  }))
-                }
-                placeholder="# Título&#10;&#10;Escreva sua nota aqui."
-              />
-            </label>
+            <div className="note-field note-markdown-field">
+              <label htmlFor="note-content">Conteúdo Markdown</label>
+              <div className="note-markdown-control">
+                <button
+                  className="note-preview-action"
+                  type="button"
+                  aria-label="Visualizar nota formatada"
+                  title="Visualizar o conteúdo Markdown formatado"
+                  onClick={() => setEditorMode('preview')}
+                >
+                  Visualizar nota
+                </button>
+                <textarea
+                  id="note-content"
+                  value={draft.contentMarkdown}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      contentMarkdown: event.target.value,
+                    }))
+                  }
+                  placeholder="# Título&#10;&#10;Escreva sua nota aqui."
+                />
+              </div>
+            </div>
           </div>
         ) : (
           <article className="note-document" aria-label="Conteúdo da nota">
@@ -793,6 +836,70 @@ export function NotesPage({
           </article>
         )}
       </form>
+      {trashConfirmationOpen && selectedNote && (
+        <div
+          className="note-trash-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setTrashConfirmationOpen(false);
+            }
+          }}
+        >
+          <section
+            className="note-trash-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="note-trash-title"
+            aria-describedby="note-trash-description"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                setTrashConfirmationOpen(false);
+              }
+            }}
+          >
+            <button
+              className="note-trash-close"
+              type="button"
+              aria-label="Fechar confirmação"
+              title="Cancelar e fechar"
+              onClick={() => setTrashConfirmationOpen(false)}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+            <div className="note-trash-heading">
+              <span className="note-trash-icon ui-emoji" aria-hidden="true">🗑️</span>
+              <div>
+                <p className="eyebrow">REMOÇÃO RECUPERÁVEL</p>
+                <h2 id="note-trash-title">Mover esta nota para a lixeira?</h2>
+              </div>
+            </div>
+            <p id="note-trash-description">
+              A nota <strong>“{selectedNote.title}”</strong> sairá das notas
+              ativas, mas poderá ser restaurada depois na tela Lixeira. Nada
+              será apagado definitivamente.
+            </p>
+            <div className="note-trash-actions">
+              <button
+                className="secondary-button"
+                type="button"
+                autoFocus
+                onClick={() => setTrashConfirmationOpen(false)}
+              >
+                Cancelar
+              </button>
+              <button
+                className="danger-button"
+                type="button"
+                aria-label="Confirmar envio da nota para a lixeira"
+                onClick={() => void confirmMoveNoteToTrash()}
+              >
+                Mover para a lixeira
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </section>
   );
 }

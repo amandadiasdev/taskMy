@@ -1,5 +1,11 @@
 import type { Dashboard, DashboardTask } from './bridge';
 
+function formatDay(value: string): string {
+  return new Date(`${value}T12:00:00`).toLocaleDateString('pt-BR', {
+    weekday: 'short', day: '2-digit', month: 'short',
+  });
+}
+
 function formatDuration(totalSeconds: number): string {
   const totalMinutes = Math.floor(totalSeconds / 60);
   const hours = Math.floor(totalMinutes / 60);
@@ -17,6 +23,7 @@ function AttentionList({
   emptyMessage,
   kind,
   onOpenWeek,
+  onOpenTask,
 }: {
   title: string;
   description: string;
@@ -24,6 +31,7 @@ function AttentionList({
   emptyMessage: string;
   kind: 'planning' | 'overdue';
   onOpenWeek: () => void;
+  onOpenTask: (id: number) => void;
 }) {
   return (
     <article className={`attention-card is-${kind}`}>
@@ -38,8 +46,8 @@ function AttentionList({
         <ul>
           {tasks.map((task) => (
             <li key={task.id}>
-              <span aria-hidden="true">{kind === 'planning' ? '⚠' : '⌛'}</span>
-              <span>{task.title}</span>
+              <span aria-hidden="true">{kind === 'planning' ? '⚠️' : '⌛'}</span>
+              <button type="button" onClick={() => onOpenTask(task.id)}>{task.title}</button>
             </li>
           ))}
         </ul>
@@ -57,17 +65,22 @@ export function DashboardPage({
   dashboard,
   loading,
   onOpenWeek,
+  onOpenTask,
+  onOpenGifts,
 }: {
   dashboard: Dashboard | null;
   loading: boolean;
   onOpenWeek: () => void;
+  onOpenTask: (id: number) => void;
+  onOpenGifts: (id?: number) => void;
 }) {
   return (
     <section className="page-content dashboard-page" aria-labelledby="dashboard-title">
       <header className="page-header dashboard-header">
         <div>
-          <p className="eyebrow">VISÃO GERAL LOCAL</p>
-          <h1 id="dashboard-title">Meu momento</h1>
+          <p className="eyebrow">UM DIA DE CADA VEZ</p>
+          <h1 id="dashboard-title">Hoje e próximos dias</h1>
+          <p className="overview-intro">Suas tarefas, prazos e pessoas para lembrar.</p>
         </div>
         <button className="primary-button" type="button" onClick={onOpenWeek}>
           Abrir semana
@@ -80,6 +93,52 @@ export function DashboardPage({
         </p>
       ) : dashboard ? (
         <>
+          <section className="overview-days" aria-label="Tarefas de hoje e dos próximos dois dias">
+            {dashboard.days.map((day, index) => (
+              <article className={`overview-day ${index === 0 ? 'is-today' : ''}`} key={day.date} data-day={day.date}>
+                <header className="overview-day-heading">
+                  <div>
+                    <p className="eyebrow">{formatDay(day.date)}</p>
+                    <h2>{['Hoje', 'Amanhã', 'Depois de amanhã'][index]}</h2>
+                  </div>
+                  <span className="overview-count" title="Tarefas pendentes">{day.tasks.filter(task => !task.completed).length}</span>
+                </header>
+                {day.tasks.length ? <ul className="overview-task-list">
+                  {day.tasks.map(task => <li key={task.id}>
+                    <button type="button" className={`overview-task ${task.completed ? 'is-completed' : ''}`}
+                      onClick={() => onOpenTask(task.id)}>
+                      <span className="overview-task-title">{task.title}</span>
+                      <span className="overview-task-labels">
+                        {task.planned && <span>Planejada</span>}
+                        {task.due && <span className="is-due">Prazo final</span>}
+                        {task.completed && <span className="is-done">✓ Concluída</span>}
+                      </span>
+                    </button>
+                  </li>)}
+                </ul> : <p className="overview-empty">Nenhuma tarefa planejada ou com prazo neste dia.</p>}
+              </article>
+            ))}
+          </section>
+
+          <section className="overview-birthdays" aria-labelledby="birthdays-title">
+            <header className="overview-birthday-heading">
+              <div><p className="eyebrow">PESSOAS QUERIDAS</p><h2 id="birthdays-title">Aniversários nos próximos 30 dias</h2></div>
+              <button className="secondary-button" type="button" onClick={() => onOpenGifts()}>Abrir Presentes</button>
+            </header>
+            {dashboard.birthdays.length ? <ul className="overview-birthday-list">
+              {dashboard.birthdays.map(person => <li key={person.id}>
+                <span className="birthday-icon" aria-hidden="true">🎂</span>
+                <div><strong>{person.name}</strong><span>{formatDay(person.date)}</span></div>
+                <span className={`birthday-countdown ${person.daysUntil === 0 ? 'is-today' : ''}`}>
+                  {person.daysUntil === 0 ? 'Hoje!' : person.daysUntil === 1 ? 'Amanhã' : `Em ${person.daysUntil} dias`}
+                </span>
+                <button className="secondary-button" type="button" aria-label={`Ver presentes de ${person.name}`}
+                  onClick={() => onOpenGifts(person.id)}>Ver presentes</button>
+              </li>)}
+            </ul> : <p className="overview-empty">Nenhum aniversário neste período. Adicione as datas das pessoas na aba Presentes.</p>}
+          </section>
+
+          <div className="dashboard-section-heading"><p className="eyebrow">SEU RESUMO</p><h2>Andamento das tarefas</h2></div>
           <section className="dashboard-metrics" aria-label="Resumo das tarefas">
             <article className="metric-card is-pending">
               <span className="metric-icon" aria-hidden="true">⏳</span>
@@ -105,9 +164,8 @@ export function DashboardPage({
             <article className="metric-card is-active">
               <span className="metric-icon" aria-hidden="true">▶️</span>
               <div>
-                <span>Sessão atual</span>
-                <strong>{dashboard.activeTask ? 'Em andamento' : 'Nenhuma'}</strong>
-                {dashboard.activeTask && <small>{dashboard.activeTask.title}</small>}
+                <span>Em andamento</span>
+                <strong>{dashboard.inProgressTasks}</strong>
               </div>
             </article>
           </section>
@@ -127,6 +185,7 @@ export function DashboardPage({
                 emptyMessage="Nenhum planejamento perdido."
                 kind="planning"
                 onOpenWeek={onOpenWeek}
+                onOpenTask={onOpenTask}
               />
               <AttentionList
                 title="Prazo vencido"
@@ -135,6 +194,7 @@ export function DashboardPage({
                 emptyMessage="Nenhum prazo final vencido."
                 kind="overdue"
                 onOpenWeek={onOpenWeek}
+                onOpenTask={onOpenTask}
               />
             </div>
           </section>

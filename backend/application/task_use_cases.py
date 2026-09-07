@@ -11,6 +11,8 @@ from backend.domain.task import (
     TaskCompletionBlocked,
     TaskPriority,
     TaskStatus,
+    TaskStartBlocked,
+    CompletedChecklistLocked,
 )
 from backend.domain.work_session import (
     ActiveWorkSessionExists,
@@ -165,6 +167,9 @@ class StartWorkSession:
         task = self._task_repository.get(task_id)
         if task is None:
             raise TaskNotFound(f"Task {task_id} was not found.")
+
+        if task.archived_at is not None:
+            raise TaskStartBlocked()
 
         if self._task_repository.get_active_work_session() is not None:
             raise ActiveWorkSessionExists()
@@ -392,6 +397,9 @@ class AddSubtask:
         self._repository = repository
 
     def execute(self, task_id: int, title: str) -> TaskView:
+        current = self._repository.get(task_id)
+        if current is not None and current.status is TaskStatus.COMPLETED:
+            raise CompletedChecklistLocked()
         subtask = Subtask.create(title)
         task = self._repository.add_subtask(task_id, subtask.title)
         if task is None:
@@ -404,6 +412,9 @@ class ToggleSubtask:
         self._repository = repository
 
     def execute(self, task_id: int, subtask_id: int) -> TaskView:
+        current = self._repository.get(task_id)
+        if current is not None and current.status is TaskStatus.COMPLETED:
+            raise CompletedChecklistLocked()
         task = self._repository.toggle_subtask(task_id, subtask_id)
         if task is None:
             raise TaskNotFound(f"Task {task_id} was not found.")

@@ -1,3 +1,4 @@
+import sqlite3
 import tempfile
 import unittest
 from datetime import date, datetime, timedelta, timezone
@@ -10,6 +11,56 @@ from backend.infrastructure.sqlite_task_repository import SQLiteTaskRepository
 
 
 class SQLitePersistenceTests(unittest.TestCase):
+    def test_interrupted_migration_can_be_retried_without_partial_schema(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            database = SQLiteDatabase(Path(directory) / "taskmy.sqlite3")
+            with database.connect() as connection:
+                connection.execute(
+                    "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, "
+                    "applied_at TEXT NOT NULL)"
+                )
+                SQLiteDatabase._apply_schema_v1(connection)
+                # A real SQLite failure after ALTER TABLE has already run.
+                connection.execute(
+                    "CREATE TRIGGER interrupt_migration BEFORE INSERT ON "
+                    "schema_migrations WHEN NEW.version = 2 BEGIN "
+                    "SELECT RAISE(ABORT, 'Interrupted migration'); END"
+                )
+
+            with self.assertRaisesRegex(sqlite3.IntegrityError, "Interrupted"):
+                database.initialize()
+            with database.connect() as connection:
+                connection.execute("DROP TRIGGER interrupt_migration")
+
+            database.initialize()
+            repository = SQLiteTaskRepository(database)
+            task = repository.create("Migration recovered")
+            self.assertEqual(repository.get(task.id).title, "Migration recovered")
+
+    def test_connection_is_closed_after_commit_or_rollback(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            database = SQLiteDatabase(Path(directory) / "taskmy.sqlite3")
+            database.initialize()
+            with database.connect() as connection:
+                connection.execute("INSERT INTO tasks (title, status, created_at) "
+                                   "VALUES ('Saved', 'not_started', '2026-09-06T12:00:00Z')")
+            try:
+                with self.assertRaises(sqlite3.ProgrammingError):
+                    connection.execute("SELECT 1")
+            finally:
+                connection.close()
+
+            with self.assertRaisesRegex(RuntimeError, "Interrupted"):
+                with database.connect() as failed_connection:
+                    failed_connection.execute("DELETE FROM tasks")
+                    raise RuntimeError("Interrupted")
+            try:
+                with self.assertRaises(sqlite3.ProgrammingError):
+                    failed_connection.execute("SELECT 1")
+            finally:
+                failed_connection.close()
+            self.assertEqual(SQLiteTaskRepository(database).get(1).title, "Saved")
+
     def test_completed_status_survives_a_new_repository_instance(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             database_path = Path(directory) / "taskmy.sqlite3"
@@ -114,9 +165,9 @@ class SQLitePersistenceTests(unittest.TestCase):
             self.assertIn("backup_settings", tables)
             self.assertIn("appearance_settings", tables)
             self.assertIn("emoji", category_columns)
-            self.assertEqual(version, 11)
+            self.assertEqual(version, 14)
 
-    def test_v11_migrates_an_existing_v10_database(self) -> None:
+    def test_latest_schema_migrates_an_existing_v10_database(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             database = SQLiteDatabase(Path(directory) / "taskmy.sqlite3")
 
@@ -130,12 +181,8 @@ class SQLitePersistenceTests(unittest.TestCase):
                     )
                     """
                 )
-                connection.execute(
-                    """
-                    INSERT INTO schema_migrations (version, applied_at)
-                    VALUES (10, '2026-09-05T00:00:00Z')
-                    """
-                )
+                for version in range(1, 11):
+                    getattr(SQLiteDatabase, f"_apply_schema_v{version}")(connection)
 
             database.initialize()
 
@@ -147,7 +194,7 @@ class SQLitePersistenceTests(unittest.TestCase):
                     "SELECT theme FROM appearance_settings WHERE id = 1"
                 ).fetchone()
 
-            self.assertEqual(version, 11)
+            self.assertEqual(version, 14)
             self.assertEqual(settings["theme"], "light")
 
     def test_category_migration_handles_a_legacy_non_hex_color(self) -> None:

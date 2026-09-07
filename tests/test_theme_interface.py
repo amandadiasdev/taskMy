@@ -130,7 +130,7 @@ class ThemeInterfaceTests(unittest.TestCase):
             """
                 getComputedStyle(document.documentElement)
                     .getPropertyValue('--app-background')
-                    .trim() === '#111820'
+                    .trim() === '#202427'
             """,
             "dark theme colors were not active",
         )

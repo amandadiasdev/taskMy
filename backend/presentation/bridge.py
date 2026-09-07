@@ -25,6 +25,7 @@ from backend.application.task_use_cases import (
     UpdateTaskDetails,
 )
 from backend.domain.task import (
+    CompletedChecklistLocked,
     EmptySubtaskTitle,
     EmptyTaskTitle,
     InvalidPlannedTime,
@@ -348,13 +349,15 @@ class TaskBridge(QObject):
         except TaskStartBlocked:
             return _failure(
                 "task_start_blocked",
-                "Uma tarefa concluída não pode iniciar uma sessão de trabalho.",
+                "Reabra ou restaure a tarefa antes de iniciar uma sessão de trabalho.",
             )
         except ActiveWorkSessionExists:
             return _failure(
                 "active_work_session",
                 "Pare a sessão de trabalho atual antes de iniciar outra.",
             )
+        except ValueError:
+            return _failure("invalid_session", "O horário se sobrepõe a um registro existente. Confira o relógio do computador e os registros de tempo.")
 
     @Slot(int, result=str)
     def stop_work_session(self, task_id: int) -> str:
@@ -377,6 +380,8 @@ class TaskBridge(QObject):
         try:
             task = self._add_subtask.execute(task_id, title)
             return _success(task=task.to_dict())
+        except CompletedChecklistLocked:
+            return _failure("completed_checklist", "Reabra a tarefa antes de alterar a conclusão das subtarefas.")
         except EmptySubtaskTitle:
             return _failure(
                 "subtask_title_required",
@@ -393,6 +398,8 @@ class TaskBridge(QObject):
         try:
             task = self._toggle_subtask.execute(task_id, subtask_id)
             return _success(task=task.to_dict())
+        except CompletedChecklistLocked:
+            return _failure("completed_checklist", "Reabra a tarefa antes de alterar a conclusão das subtarefas.")
         except SubtaskNotFound:
             return _failure(
                 "subtask_not_found",
