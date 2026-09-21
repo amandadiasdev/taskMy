@@ -362,16 +362,16 @@ class TaskBridgeIntegrationTests(unittest.TestCase):
         self.assertFalse(response["ok"])
         self.assertEqual(response["error"]["code"], "active_work_session")
 
-    def test_bridge_blocks_completion_while_session_is_active(self) -> None:
+    def test_bridge_completes_task_with_a_legacy_active_session(self) -> None:
         task = self.repository.create("Finish after work")
         started = json.loads(self.bridge.start_work_session(task.id))
 
         response = json.loads(self.bridge.toggle_task_completion(task.id))
 
         self.assertTrue(started["ok"])
-        self.assertFalse(response["ok"])
-        self.assertEqual(response["error"]["code"], "active_work_session")
-        self.assertIn("Pare a sessão", response["error"]["message"])
+        self.assertTrue(response["ok"])
+        self.assertEqual(response["task"]["status"], "completed")
+        self.assertIsNotNone(response["task"]["completedAt"])
 
 
 if __name__ == "__main__":

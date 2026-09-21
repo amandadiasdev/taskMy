@@ -255,6 +255,9 @@ class TaskView:
     open_subtasks: int
     subtasks: tuple[SubtaskView, ...]
     actual_time_seconds: int
+    elapsed_time_seconds: int | None
+    created_at: str | None
+    completed_at: str | None
     active_work_session_id: int | None
     planning_missed: bool
     overdue: bool
@@ -292,6 +295,9 @@ class TaskView:
                 for subtask in task.subtasks
             ),
             actual_time_seconds=task.actual_time_seconds,
+            elapsed_time_seconds=task.elapsed_time_seconds,
+            created_at=task.created_at.isoformat() if task.created_at else None,
+            completed_at=task.completed_at.isoformat() if task.completed_at else None,
             active_work_session_id=(
                 task.active_work_session.id
                 if task.active_work_session
@@ -319,6 +325,9 @@ class TaskView:
             "openSubtasks": self.open_subtasks,
             "subtasks": [subtask.to_dict() for subtask in self.subtasks],
             "actualTimeSeconds": self.actual_time_seconds,
+            "elapsedTimeSeconds": self.elapsed_time_seconds,
+            "createdAt": self.created_at,
+            "completedAt": self.completed_at,
             "activeWorkSessionId": self.active_work_session_id,
             "planningMissed": self.planning_missed,
             "overdue": self.overdue,
@@ -432,15 +441,6 @@ class ToggleTaskCompletion:
         task = self._repository.get(task_id)
         if task is None:
             raise TaskNotFound(f"Task {task_id} was not found.")
-
-        if (
-            task.status is not TaskStatus.COMPLETED
-            and self._repository.get_active_work_session_for_task(
-                task_id
-            )
-            is not None
-        ):
-            raise TaskCompletionBlockedByActiveWorkSession()
 
         updated_task = (
             task.reopen()

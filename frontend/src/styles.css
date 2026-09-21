@@ -562,11 +562,6 @@ h2 {
   font-size: 11px;
 }
 
-.notes-library-sidebar .filter-control select {
-  flex: 1;
-  min-width: 0;
-}
-
 .spacer {
   flex: 1;
 }
@@ -906,20 +901,8 @@ h2 {
 
 .detail-field-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 10px;
-}
-
-.planned-time-input {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 7px;
-  align-items: center;
-}
-
-.planned-time-input span {
-  color: var(--muted);
-  font-size: 11px;
 }
 
 .task-detail-form .secondary-button {
@@ -979,6 +962,7 @@ h2 {
 
 .time-summary {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
@@ -990,26 +974,6 @@ h2 {
 .time-summary strong {
   color: var(--ink);
   font-size: 18px;
-}
-
-.time-button {
-  padding: 10px 14px;
-  border: 1px solid var(--focus);
-  border-radius: 9px;
-  background: var(--time-action-background);
-  color: var(--time-action-text);
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.time-button:hover {
-  background: var(--time-action-hover);
-}
-
-.time-button.is-active {
-  border-color: #a9635d;
-  background: var(--blush);
-  color: var(--ink);
 }
 
 .time-tracking-panel small {
@@ -2010,10 +1974,6 @@ h2 {
 }
 
 .category-settings-emoji,
-.note-collection-emoji {
-  font-family: "Noto Color Emoji", "Segoe UI Emoji", sans-serif;
-}
-
 .category-settings-emoji {
   font-size: 18px;
 }
@@ -2041,86 +2001,13 @@ h2 {
 
 .notes-library {
   display: grid;
-  grid-template-columns: minmax(190px, 27%) minmax(0, 1fr);
-  min-height: 650px;
-  overflow: hidden;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 18px;
   border: 1px solid var(--border);
   border-radius: 18px;
   background: var(--surface);
   box-shadow: 0 8px 28px rgb(36 59 83 / 8%);
-}
-
-.notes-library-sidebar {
-  padding: 18px 14px;
-  overflow-y: auto;
-  border-right: 1px solid var(--border);
-  background: var(--sidebar-surface);
-}
-
-.notes-library-sidebar .note-search {
-  margin-bottom: 10px;
-  background: var(--surface-subtle);
-}
-
-.notes-library-sidebar .filter-control {
-  margin-bottom: 12px;
-}
-
-.notes-library-sidebar .note-list-tabs {
-  background: color-mix(in srgb, var(--sidebar-selected) 70%, transparent);
-}
-
-.notes-library-sidebar .note-list-tabs button.is-active {
-  background: var(--surface);
-}
-
-.note-collections,
-.note-collection {
-  display: grid;
-}
-
-.note-collections {
-  gap: 18px;
-  margin-top: 18px;
-}
-
-.note-collection {
-  gap: 5px;
-}
-
-.note-collection-heading,
-.note-collection-heading strong {
-  display: flex;
-  align-items: center;
-}
-
-.note-collection-heading {
-  justify-content: space-between;
-  gap: 10px;
-  padding: 0 7px 4px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.note-collection-heading strong {
-  gap: 7px;
-  color: var(--ink);
-  font-size: 12px;
-}
-
-.note-collection-emoji {
-  width: 18px;
-  text-align: center;
-}
-
-.note-collection-divider {
-  padding: 15px 7px 0;
-  border-top: 1px solid var(--sidebar-divider);
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 .note-library-item {
@@ -2139,17 +2026,6 @@ h2 {
 .note-library-item:hover {
   border-color: var(--focus);
   background: var(--aqua-soft);
-}
-
-.note-library-item.is-compact {
-  gap: 3px;
-  padding: 9px 10px;
-  border-color: transparent;
-  background: transparent;
-}
-
-.note-library-item.is-compact:hover {
-  background: var(--sidebar-selected);
 }
 
 .note-library-item-heading {
@@ -2184,39 +2060,6 @@ h2 {
 .note-library-item time {
   color: var(--muted);
   font-size: 11px;
-}
-
-.note-library-item.is-compact time {
-  font-size: 9px;
-}
-
-.notes-library-overview {
-  padding: 30px;
-  background: var(--app-background);
-}
-
-.notes-overview-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  margin-bottom: 22px;
-}
-
-.notes-overview-heading h2 {
-  margin: 0;
-  font-size: 24px;
-}
-
-.notes-overview-heading > span {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.notes-overview-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-  gap: 12px;
 }
 
 .notes-empty-state {
@@ -2295,12 +2138,18 @@ h2 {
   margin: 0 6px;
 }
 
-.note-document-heading h1,
-.note-title-field input {
+.note-document-heading h1 {
   font-size: clamp(32px, 4vw, 48px);
   font-weight: 700;
   letter-spacing: -0.04em;
   line-height: 1.08;
+}
+
+.note-title-field input {
+  font-size: clamp(20px, 2.4vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 
 .note-title-field input {
@@ -2647,12 +2496,6 @@ h2 {
   opacity: 1;
 }
 
-:root[data-theme='dark'] .time-button.is-active {
-  border-color: var(--danger-border);
-  background: var(--danger-background);
-  color: var(--danger-text);
-}
-
 /* Coral accents stay distinct from dark panels and use their own text color. */
 :root[data-theme='dark'] :is(.gift-avatar, .birthday-icon, .gift-empty > span,
     .backup-guidance-icon, .note-trash-icon, .overdue-label,
@@ -2662,8 +2505,7 @@ h2 {
   color: var(--blush-text);
 }
 
-:root[data-theme='dark'] :is(.danger-button, .gift-list-action.is-danger,
-    .time-button.is-active):hover:not(:disabled) {
+:root[data-theme='dark'] :is(.danger-button, .gift-list-action.is-danger):hover:not(:disabled) {
   border-color: var(--blush);
   background: var(--blush);
   color: var(--blush-text);
@@ -2722,14 +2564,6 @@ h2 {
     grid-template-columns: 190px minmax(480px, 1fr);
   }
 
-  .notes-library {
-    grid-template-columns: 210px minmax(0, 1fr);
-  }
-
-  .notes-overview-list {
-    grid-template-columns: 1fr;
-  }
-
   .settings-layout {
     grid-template-columns: 1fr;
   }
@@ -2750,7 +2584,7 @@ h2 {
 
 /* Workspace controls use the existing theme tokens. */
 .action-row, .task-order-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.action-row button, .task-order-actions button, .session-history button,
+.action-row button, .task-order-actions button,
 .data-transfer button, .week-toolbar button, .welcome-banner button,
 .task-details form button, .attention-card li button, .metric-card button {
   border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px;
@@ -2762,14 +2596,7 @@ h2 {
 .single-column .task-stack { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 12px; }
 .task-order-actions { justify-content: flex-end; margin: 4px 0 12px; }
 .task-order-actions button { padding: 2px 12px; }
-.session-history { grid-column: 1 / -1; margin: 20px 0; padding: 16px; border: 1px solid var(--border); border-radius: 12px; }
-.interval-list { list-style: none; padding: 0; }
-.interval-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
-.interval-list small { display: block; color: var(--muted); }
-.interval-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
-.interval-form strong { flex-basis: 100%; }
-.interval-form label { display: flex; flex-direction: column; gap: 5px; }
-.interval-form input, .subtask-list input { border: 1px solid var(--border); padding: 8px; border-radius: 8px; background: var(--surface); color: var(--ink); }
+.subtask-list input { border: 1px solid var(--border); padding: 8px; border-radius: 8px; background: var(--surface); color: var(--ink); }
 .subtask-list li { flex-wrap: wrap; }
 .subtask-list form { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
 .global-search-result { text-align: left; width: 100%; color: var(--ink); }
@@ -2782,7 +2609,6 @@ h2 {
 .page-header > *,
 .notes-library > *,
 .note-editor > *,
-.notes-overview-list > *,
 .settings-layout > *,
 .settings-card,
 .category-settings-form > *,
@@ -2808,7 +2634,6 @@ h2 {
 }
 
 .note-editor-toolbar,
-.notes-overview-heading,
 .settings-card-heading,
 .settings-actions,
 .category-settings-list li,
@@ -2886,13 +2711,6 @@ h2 {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .notes-library-sidebar {
-    max-height: 320px;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .notes-library-overview,
   .settings-card {
     padding: 20px;
   }
@@ -3111,3 +2929,205 @@ h2 {
 .overview-birthday-list li > div > span { color: var(--muted); font-size: 11px; }
 .birthday-countdown { border-radius: 999px; padding: 6px 9px; background: var(--surface-muted); color: var(--muted); font-size: 11px; font-weight: 700; }
 .birthday-countdown.is-today { background: var(--aqua-soft); color: var(--focus); }
+
+/* Backlog as a plain list */
+.backlog-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.backlog-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-subtle);
+}
+
+.backlog-item.is-selected {
+  border-color: var(--focus);
+}
+
+.backlog-item-title {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.backlog-item-title span {
+  overflow-wrap: anywhere;
+}
+
+.backlog-item-title small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.backlog-item.is-done .backlog-item-title span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.backlog-item-due {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* New task dialog */
+.task-detail-backdrop.is-centered {
+  align-items: center;
+  justify-content: center;
+}
+
+.new-task-dialog {
+  display: grid;
+  gap: 16px;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 24px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-raised);
+  box-shadow: 0 20px 60px rgb(36 59 83 / 28%);
+}
+
+.new-task-dialog h2 {
+  margin: 0;
+}
+
+.new-task-dialog .detail-title-row {
+  padding-right: 0;
+}
+
+.new-task-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.new-task-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* Gift header buttons share one size */
+.gift-list-header .gift-actions > button {
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+/* Breathing room between the task title and its action buttons */
+.detail-heading .eyebrow {
+  margin-bottom: 6px;
+}
+
+.detail-heading .detail-title-row {
+  margin-bottom: 16px;
+}
+
+.detail-heading .detail-title-row h2 {
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+.detail-footer {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+/* Primary button inside action rows keeps its own colors (dark theme contrast) */
+.action-row .primary-button {
+  border-color: transparent;
+  background: var(--action-background);
+  color: var(--action-text);
+}
+
+.action-row .primary-button:hover:not(:disabled) {
+  background: var(--action-hover);
+}
+
+/* Notes as a flat, filterable list */
+.notes-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.notes-toolbar .note-search {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+}
+
+.notes-toolbar .filter-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notes-toolbar .data-pill {
+  margin-left: auto;
+}
+
+.notes-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notes-list .note-library-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+  row-gap: 4px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+}
+
+.notes-list .note-library-item-heading {
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.notes-list .note-library-item time {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  white-space: nowrap;
+}
+
+.note-library-category {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}

@@ -11,7 +11,6 @@ from backend.application.trash_use_cases import (
     RestoreTaskFromTrash,
 )
 from backend.domain.note import Note
-from backend.domain.task import TaskTrashBlockedByActiveWorkSession
 from backend.domain.work_session import WorkSession
 from backend.infrastructure.sqlite_database import SQLiteDatabase
 from backend.infrastructure.sqlite_note_repository import SQLiteNoteRepository
@@ -110,7 +109,7 @@ class TrashIntegrationTests(unittest.TestCase):
                 [],
             )
 
-    def test_task_with_active_session_cannot_be_moved_to_trash(self) -> None:
+    def test_task_with_legacy_active_session_can_be_moved_to_trash(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             database = SQLiteDatabase(Path(directory) / "taskmy.sqlite3")
             task_repository = SQLiteTaskRepository(database)
@@ -126,13 +125,13 @@ class TrashIntegrationTests(unittest.TestCase):
                 task.start(),
             )
 
-            with self.assertRaises(TaskTrashBlockedByActiveWorkSession):
-                MoveTaskToTrash(task_repository).execute(task.id)
+            MoveTaskToTrash(task_repository).execute(task.id)
 
-            self.assertIsNotNone(task_repository.get(task.id))
+            self.assertIsNone(task_repository.get(task.id))
+            self.assertIsNotNone(task_repository.get_trashed(task.id))
             self.assertEqual(
-                ListTrash(task_repository, note_repository).execute(),
-                [],
+                [item.item_id for item in ListTrash(task_repository, note_repository).execute()],
+                [task.id],
             )
 
     def test_linked_note_remains_active_when_its_task_is_trashed(self) -> None:

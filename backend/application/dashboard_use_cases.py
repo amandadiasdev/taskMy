@@ -55,6 +55,7 @@ class DashboardView:
     planning_missed_tasks: tuple[DashboardTaskView, ...]
     overdue_tasks: tuple[DashboardTaskView, ...]
     total_actual_time_seconds: int
+    total_elapsed_time_seconds: int
     active_task: DashboardTaskView | None
     days: tuple[DashboardDayView, ...] = ()
     birthdays: tuple[BirthdayView, ...] = ()
@@ -71,6 +72,7 @@ class DashboardView:
             ],
             "overdueTasks": [task.to_dict() for task in self.overdue_tasks],
             "totalActualTimeSeconds": self.total_actual_time_seconds,
+            "totalElapsedTimeSeconds": self.total_elapsed_time_seconds,
             "activeTask": (
                 self.active_task.to_dict() if self.active_task else None
             ),
@@ -132,6 +134,9 @@ class GetDashboard:
             overdue_tasks=overdue_tasks,
             total_actual_time_seconds=sum(
                 task.actual_time_seconds for task in tasks
+            ),
+            total_elapsed_time_seconds=sum(
+                task.elapsed_time_seconds or 0 for task in tasks
             ),
             active_task=active_task,
             days=tuple(days),

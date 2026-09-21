@@ -1,5 +1,12 @@
 # 1. Product summary
 
+> Current time model: [ADR 0012](adr/0012-automatic-task-elapsed-time.md)
+> replaces the manual-session requirements and related flows below. Time is
+> calculated automatically from creation until completion, including periods
+> when the app is closed. The interface has no start/pause controls or manual
+> hours. The dashboard shows elapsed duration and the count of tasks in progress.
+> Earlier session requirements remain here as the historical baseline.
+
 O `taskMy` é o nome de trabalho de um aplicativo desktop pessoal para organizar tarefas, planejamento semanal, notas e tempo investido. A primeira versão será destinada a uma única usuária, funcionará offline e terá como alvo inicial Linux desktop compatível com Ubuntu e Debian.
 
 O aplicativo deverá ser instalado como um programa independente, com janela, atalho, ícone, instalador e desinstalador. A usuária não deverá precisar abrir navegador, iniciar servidor local, instalar Python ou Node.js, nem executar comandos no terminal para usar o release.
@@ -105,7 +112,7 @@ O controle de conclusão MUST ser clicável. Um clique no checkbox ou botão de 
 
 - **FR-BAC-01 MUST** permitir adicionar uma tarefa rapidamente ao backlog.
 - **FR-BAC-02 MUST** permitir editar os detalhes da tarefa.
-- **FR-BAC-03 MUST** permitir arrastar uma tarefa do backlog para um dia.
+- **FR-BAC-03 MUST** permitir arrastar uma tarefa da coluna Backlog da semana para um dia. A página Backlog é uma lista simples: clicar na tarefa abre o painel de detalhes, onde o dia é escolhido.
 - **FR-BAC-04 MUST** permitir atribuir data por formulário.
 - **FR-BAC-05 MUST** permitir remover a data e devolver a tarefa ao backlog.
 - **FR-BAC-06 MUST** permitir filtrar e ordenar tarefas do backlog.
@@ -223,17 +230,17 @@ O controle de conclusão MUST ser clicável. Um clique no checkbox ou botão de 
 
 O modelo conceitual é formado pelas entidades abaixo. Os nomes são de domínio e não definem, sozinhos, tabelas ou classes.
 
-| Entidade | Responsabilidade | Relações principais |
-|---|---|---|
-| Categoria | Classificar uma área de trabalho | Pode ser usada por tarefas e notas; é preservada no histórico |
-| Tarefa | Representar uma unidade de trabalho | Pode ter uma categoria, uma data planejada, subtarefas e sessões |
-| Subtarefa | Representar uma etapa da tarefa | Pertence a uma tarefa e participa do seu progresso |
-| Planejamento | Associar uma tarefa a um dia e posição da semana | Cada tarefa tem no máximo um planejamento ativo |
-| Sessão de trabalho | Registrar tempo realizado | Pertence a uma tarefa e guarda categoria histórica |
-| Nota | Armazenar conteúdo textual | Pode não ter vínculo ou ter vínculo com uma tarefa |
-| Item na lixeira | Representar remoção recuperável | Aponta para uma tarefa ou nota removida |
-| Configuração | Guardar preferências da instalação | Inclui tema, preferências de interface e opções locais |
-| Backup | Representar uma cópia restaurável | Contém versão, metadados e dados da instalação |
+| Entidade           | Responsabilidade                                 | Relações principais                                              |
+| ------------------ | ------------------------------------------------ | ---------------------------------------------------------------- |
+| Categoria          | Classificar uma área de trabalho                 | Pode ser usada por tarefas e notas; é preservada no histórico    |
+| Tarefa             | Representar uma unidade de trabalho              | Pode ter uma categoria, uma data planejada, subtarefas e sessões |
+| Subtarefa          | Representar uma etapa da tarefa                  | Pertence a uma tarefa e participa do seu progresso               |
+| Planejamento       | Associar uma tarefa a um dia e posição da semana | Cada tarefa tem no máximo um planejamento ativo                  |
+| Sessão de trabalho | Registrar tempo realizado                        | Pertence a uma tarefa e guarda categoria histórica               |
+| Nota               | Armazenar conteúdo textual                       | Pode não ter vínculo ou ter vínculo com uma tarefa               |
+| Item na lixeira    | Representar remoção recuperável                  | Aponta para uma tarefa ou nota removida                          |
+| Configuração       | Guardar preferências da instalação               | Inclui tema, preferências de interface e opções locais           |
+| Backup             | Representar uma cópia restaurável                | Contém versão, metadados e dados da instalação                   |
 
 ## Dados essenciais
 
@@ -269,10 +276,10 @@ Nome, cor, estado ativo ou arquivado e timestamps necessários para histórico.
 
 ## 7.1 Adicionar tarefa rapidamente
 
-1. A usuária escolhe criar tarefa.
-2. Informa o título.
-3. O sistema cria a tarefa no backlog, sem categoria, sem data e como não iniciada.
-4. A usuária pode abrir os detalhes para completar os demais campos.
+1. A usuária clica em "Nova tarefa" e uma janela é aberta.
+2. Informa o título; descrição, prioridade, categoria, dia planejado e prazo são opcionais.
+3. O sistema cria a tarefa como não iniciada, no backlog quando nenhum dia foi escolhido.
+4. A usuária pode abrir os detalhes para completar ou alterar os demais campos.
 
 ## 7.2 Planejar a semana
 
@@ -340,77 +347,77 @@ Nome, cor, estado ativo ou arquivado e timestamps necessários para histórico.
 
 # 8. Minimum Viable Product
 
-| Recurso | Problema que resolve | Prioridade | Dependências | Justificativa | Critério de aceitação |
-|---|---|---:|---|---|---|
-| Aplicativo desktop local | Evita depender de navegador, servidor ou internet | P0 | Plataforma Linux | É a finalidade principal do produto | O release abre por atalho sem terminal ou navegador |
-| Categorias | Organiza áreas diferentes da vida | P0 | Tarefa, nota, dashboard | A usuária trabalha com universidade, pesquisa e outras áreas | É possível criar, editar, colorir, filtrar e arquivar uma categoria |
-| Tarefas | Centraliza unidades de trabalho | P0 | Categoria opcional | É o núcleo do produto | Uma tarefa pode ser criada, editada, planejada e concluída |
-| Controle de conclusão por clique | Torna a atualização rápida | P0 | Tarefas, subtarefas | A usuária solicitou conclusão por clique | Um clique válido conclui e persiste a tarefa |
-| Subtarefas checklist | Divide trabalhos grandes sem criar outro fluxo | P0 | Tarefa | Resolve decomposição com regra simples | A tarefa mostra progresso e bloqueia conclusão com subtarefas abertas |
-| Backlog | Guarda tarefas ainda não planejadas | P0 | Tarefas, planejamento | Substitui a seção geral do Markdown atual | Uma tarefa pode ir ao backlog e sair dele sem iniciar tempo |
-| Planejamento semanal | Permite visualizar e reorganizar os dias | P0 | Backlog, datas | É o principal fluxo temporal | É possível navegar, arrastar, reordenar e devolver ao backlog |
-| Atraso sem reagendamento automático | Evita perda de controle | P0 | Data planejada, prazo final | A usuária decide o que fazer com o atraso | Uma tarefa atrasada permanece no dia original |
-| Sessões de trabalho | Mede tempo efetivamente investido | P0 | Tarefas, relógio local | Responde onde o tempo foi usado | É possível iniciar, pausar, retomar, parar e editar uma sessão |
-| Bloqueio de sobreposição | Evita contagem duplicada | P0 | Sessões | Uma usuária não deve registrar duas atividades simultâneas | Um intervalo sobreposto é rejeitado com mensagem clara |
-| Notas em Markdown simples | Mantém o fluxo textual atual | P0 | Busca, tarefas opcionais | Evita editor rico prematuro | Uma nota pode existir, ser editada, pesquisada e arquivada sem tarefa |
-| Busca global | Recupera informação acumulada | P0 | Tarefas, notas | Sem busca, o arquivo cresce sem ser encontrável | Um termo encontra tarefas e notas correspondentes |
-| Prioridades simples | Ajuda a escolher o que vem primeiro | P1 | Tarefas, filtros | É útil sem criar regras complexas | Uma tarefa aceita baixa, média, alta ou sem prioridade |
-| Adição rápida | Reduz o atrito para registrar ideias | P0 | Tarefas, notas | O problema atual exige atualização rápida | Um título cria uma tarefa ou nota sem preencher formulário completo |
-| Dashboard | Resume o momento atual sem exigir análise detalhada | P0 | Dados de tarefas e sessões | Reúne pendências, conclusão, atenção e tempo em uma tela simples | A dashboard mostra contagens, planejamento perdido, prazo vencido, tempo total e sessão ativa |
-| Importação do Markdown atual | Evita recadastrar dados existentes | P1 | Parser do formato definido | Facilita a migração inicial | O exemplo documentado é importado sem virar uma sincronização |
-| Lixeira recuperável | Protege contra remoção acidental | P0 | Ciclo de vida | A usuária precisa corrigir ações destrutivas | Um item removido pode ser restaurado |
-| Backup manual | Protege os dados e permite transferência | P0 | SQLite, arquivo versionado | É o mecanismo de recuperação do MVP | A usuária escolhe o local e cria um backup validável |
-| Restauração segura | Transfere dados entre instalações | P0 | Backup, cópia de segurança | Substituição é mais simples que mesclagem | Backup inválido não altera a base atual |
-| Exportação JSON e Markdown | Permite consultar e transportar dados fora do app | P1 | Modelo de dados | Backup não deve ser a única saída dos dados | A aplicação gera os dois formatos sem apagar a base |
-| Temas claro e escuro | Melhora conforto e acessibilidade | P1 | Design system | É requisito visual definido | A preferência persiste após reinicialização |
-| Atalhos principais | Acelera ações frequentes e ajuda teclado | P1 | Interface | Acessibilidade exige alternativas ao mouse | Criar, buscar, navegar, iniciar, pausar e concluir possuem atalhos |
-| Atualização manual | Permite corrigir e evoluir o release | P0 | Migrações | É mais simples que atualização automática | Um novo instalador mantém dados e configurações |
+| Recurso                             | Problema que resolve                                | Prioridade | Dependências                | Justificativa                                                    | Critério de aceitação                                                                         |
+| ----------------------------------- | --------------------------------------------------- | ---------: | --------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Aplicativo desktop local            | Evita depender de navegador, servidor ou internet   |         P0 | Plataforma Linux            | É a finalidade principal do produto                              | O release abre por atalho sem terminal ou navegador                                           |
+| Categorias                          | Organiza áreas diferentes da vida                   |         P0 | Tarefa, nota, dashboard     | A usuária trabalha com universidade, pesquisa e outras áreas     | É possível criar, editar, colorir, filtrar e arquivar uma categoria                           |
+| Tarefas                             | Centraliza unidades de trabalho                     |         P0 | Categoria opcional          | É o núcleo do produto                                            | Uma tarefa pode ser criada, editada, planejada e concluída                                    |
+| Controle de conclusão por clique    | Torna a atualização rápida                          |         P0 | Tarefas, subtarefas         | A usuária solicitou conclusão por clique                         | Um clique válido conclui e persiste a tarefa                                                  |
+| Subtarefas checklist                | Divide trabalhos grandes sem criar outro fluxo      |         P0 | Tarefa                      | Resolve decomposição com regra simples                           | A tarefa mostra progresso e bloqueia conclusão com subtarefas abertas                         |
+| Backlog                             | Guarda tarefas ainda não planejadas                 |         P0 | Tarefas, planejamento       | Substitui a seção geral do Markdown atual                        | Uma tarefa pode ir ao backlog e sair dele sem iniciar tempo                                   |
+| Planejamento semanal                | Permite visualizar e reorganizar os dias            |         P0 | Backlog, datas              | É o principal fluxo temporal                                     | É possível navegar, arrastar, reordenar e devolver ao backlog                                 |
+| Atraso sem reagendamento automático | Evita perda de controle                             |         P0 | Data planejada, prazo final | A usuária decide o que fazer com o atraso                        | Uma tarefa atrasada permanece no dia original                                                 |
+| Sessões de trabalho                 | Mede tempo efetivamente investido                   |         P0 | Tarefas, relógio local      | Responde onde o tempo foi usado                                  | É possível iniciar, pausar, retomar, parar e editar uma sessão                                |
+| Bloqueio de sobreposição            | Evita contagem duplicada                            |         P0 | Sessões                     | Uma usuária não deve registrar duas atividades simultâneas       | Um intervalo sobreposto é rejeitado com mensagem clara                                        |
+| Notas em Markdown simples           | Mantém o fluxo textual atual                        |         P0 | Busca, tarefas opcionais    | Evita editor rico prematuro                                      | Uma nota pode existir, ser editada, pesquisada e arquivada sem tarefa                         |
+| Busca global                        | Recupera informação acumulada                       |         P0 | Tarefas, notas              | Sem busca, o arquivo cresce sem ser encontrável                  | Um termo encontra tarefas e notas correspondentes                                             |
+| Prioridades simples                 | Ajuda a escolher o que vem primeiro                 |         P1 | Tarefas, filtros            | É útil sem criar regras complexas                                | Uma tarefa aceita baixa, média, alta ou sem prioridade                                        |
+| Adição rápida                       | Reduz o atrito para registrar ideias                |         P0 | Tarefas, notas              | O problema atual exige atualização rápida                        | Um título cria uma tarefa ou nota sem preencher formulário completo                           |
+| Dashboard                           | Resume o momento atual sem exigir análise detalhada |         P0 | Dados de tarefas e sessões  | Reúne pendências, conclusão, atenção e tempo em uma tela simples | A dashboard mostra contagens, planejamento perdido, prazo vencido, tempo total e sessão ativa |
+| Importação do Markdown atual        | Evita recadastrar dados existentes                  |         P1 | Parser do formato definido  | Facilita a migração inicial                                      | O exemplo documentado é importado sem virar uma sincronização                                 |
+| Lixeira recuperável                 | Protege contra remoção acidental                    |         P0 | Ciclo de vida               | A usuária precisa corrigir ações destrutivas                     | Um item removido pode ser restaurado                                                          |
+| Backup manual                       | Protege os dados e permite transferência            |         P0 | SQLite, arquivo versionado  | É o mecanismo de recuperação do MVP                              | A usuária escolhe o local e cria um backup validável                                          |
+| Restauração segura                  | Transfere dados entre instalações                   |         P0 | Backup, cópia de segurança  | Substituição é mais simples que mesclagem                        | Backup inválido não altera a base atual                                                       |
+| Exportação JSON e Markdown          | Permite consultar e transportar dados fora do app   |         P1 | Modelo de dados             | Backup não deve ser a única saída dos dados                      | A aplicação gera os dois formatos sem apagar a base                                           |
+| Temas claro e escuro                | Melhora conforto e acessibilidade                   |         P1 | Design system               | É requisito visual definido                                      | A preferência persiste após reinicialização                                                   |
+| Atalhos principais                  | Acelera ações frequentes e ajuda teclado            |         P1 | Interface                   | Acessibilidade exige alternativas ao mouse                       | Criar, buscar, navegar, iniciar, pausar e concluir possuem atalhos                            |
+| Atualização manual                  | Permite corrigir e evoluir o release                |         P0 | Migrações                   | É mais simples que atualização automática                        | Um novo instalador mantém dados e configurações                                               |
 
 # 9. Later improvements
 
-| Recurso | Problema que resolve | Prioridade | Dependências | Justificativa | Critério de aceitação |
-|---|---|---:|---|---|---|
-| Filtros salvos | Evita reconstruir consultas frequentes | P2 | Busca, filtros | É conveniência, não núcleo | A usuária salva e reaplica um filtro |
-| Tarefas recorrentes | Reduz cadastro repetido | P2 | Datas, regras de recorrência | Adiciona exceções e ocorrências | Uma regra cria ocorrências sem duplicar histórico indevidamente |
-| Modelos de tarefas recorrentes | Facilita padrões de trabalho | P2 | Recorrência, duplicação | Só faz sentido após observar repetição real | Um modelo gera uma nova tarefa editável |
-| Lembretes | Ajuda a lembrar prazos | P2 | Datas, notificações | Exige comportamento temporal adicional | Um lembrete configurado dispara no momento esperado |
-| Notificações do sistema | Traz avisos para fora da janela | P2 | Lembretes, plataforma Linux | Depende de suporte do sistema | Uma notificação pode ser ativada e desativada |
-| Tags | Permite classificações cruzadas | P2 | Categorias, busca | Deve ser validado para não duplicar categorias | Uma tarefa pode ser encontrada por tag sem mudar sua categoria |
-| Calendário mensal | Oferece visão de longo prazo | P2 | Planejamento semanal | Não é necessário para o fluxo inicial | A usuária navega por mês e identifica tarefas planejadas |
-| Planejamento diário | Detalha um dia específico | P2 | Semana, ordem | Deve ser validado após o uso da semana | A usuária organiza o foco de um dia separado |
-| Visão de foco diário | Limita o conjunto de tarefas em destaque | P2 | Planejamento diário, prioridades | Pode ajudar concentração, mas não é necessário inicialmente | A usuária seleciona um pequeno conjunto para o dia |
-| Duplicação de tarefas | Reduz criação manual de tarefas parecidas | P2 | Tarefas, subtarefas | É conveniência | Uma cópia não herda histórico ou conclusão indevidamente |
-| Editor rico de notas | Melhora formatação visual | P2 | Notas, acessibilidade | Markdown simples é suficiente inicialmente | A usuária aplica formatação sem perder conteúdo |
-| Desfazer geral | Recupera alterações recentes | P2 | Histórico de operações | Requer definir escopo e persistência do desfazer | Uma ação suportada pode ser desfeita e refeita |
-| Resumo semanal | Resume desempenho da semana | P2 | Dashboard, períodos | É útil depois de haver histórico | O resumo mostra dados reais e estado vazio quando necessário |
-| Relatórios detalhados | Analisa tempo e conclusão por tarefa, categoria e período | P2 | Dashboard, sessões e histórico | Comparações e períodos não são necessários para a visão atual do MVP | A usuária seleciona um período e consulta tempo por tarefa e categoria |
-| Metas de tempo por categoria | Compara investimento com uma meta | P3 | Sessões, relatórios | Pode criar pressão desnecessária sem necessidade comprovada | A usuária cria uma meta e vê realizado versus meta |
-| Histórico de alterações | Explica mudanças importantes | P3 | Eventos, armazenamento | Aumenta o volume e a complexidade do histórico | Uma alteração importante pode ser consultada com data e origem |
-| Atualização automática | Reduz manutenção manual | P2 | Instalador, distribuição | Exige download, permissões e rollback | A usuária pode atualizar com confirmação e preservação de dados |
-| Versão portátil | Executa sem instalação tradicional | P3 | Distribuição Linux, identidade | Não é necessária para o requisito de instalador | Uma cópia portátil funciona sem modificar a instalação principal |
-| Bloqueio local | Evita acesso casual aos dados | P2 | Configurações, recuperação | É uma proteção adicional, não autenticação completa | O app bloqueia e desbloqueia após configuração explícita |
-| Criptografia da base | Protege dados em repouso | P2 | Gerenciamento de chave, backup | Tem custo de recuperação e compatibilidade | A base criptografada pode ser aberta apenas com a chave válida |
-| Pasta de dados escolhida pela usuária | Atende necessidades específicas de armazenamento | P3 | Backup, permissões, migrações | Pode causar perda se a pasta for removida | A pasta pode ser alterada com validação e cópia de segurança |
-| Suporte a outras distribuições Linux | Amplia instalação | P2 | Empacotamento, testes | Cada distribuição pode ter dependências diferentes | O release é validado em cada distribuição anunciada |
-| Suporte a Windows e macOS | Amplia o público | P3 | Empacotamento, testes, ícones | Não é necessário para validar o MVP Linux | O instalador e os fluxos principais funcionam em cada sistema anunciado |
+| Recurso                               | Problema que resolve                                      | Prioridade | Dependências                     | Justificativa                                                        | Critério de aceitação                                                   |
+| ------------------------------------- | --------------------------------------------------------- | ---------: | -------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Filtros salvos                        | Evita reconstruir consultas frequentes                    |         P2 | Busca, filtros                   | É conveniência, não núcleo                                           | A usuária salva e reaplica um filtro                                    |
+| Tarefas recorrentes                   | Reduz cadastro repetido                                   |         P2 | Datas, regras de recorrência     | Adiciona exceções e ocorrências                                      | Uma regra cria ocorrências sem duplicar histórico indevidamente         |
+| Modelos de tarefas recorrentes        | Facilita padrões de trabalho                              |         P2 | Recorrência, duplicação          | Só faz sentido após observar repetição real                          | Um modelo gera uma nova tarefa editável                                 |
+| Lembretes                             | Ajuda a lembrar prazos                                    |         P2 | Datas, notificações              | Exige comportamento temporal adicional                               | Um lembrete configurado dispara no momento esperado                     |
+| Notificações do sistema               | Traz avisos para fora da janela                           |         P2 | Lembretes, plataforma Linux      | Depende de suporte do sistema                                        | Uma notificação pode ser ativada e desativada                           |
+| Tags                                  | Permite classificações cruzadas                           |         P2 | Categorias, busca                | Deve ser validado para não duplicar categorias                       | Uma tarefa pode ser encontrada por tag sem mudar sua categoria          |
+| Calendário mensal                     | Oferece visão de longo prazo                              |         P2 | Planejamento semanal             | Não é necessário para o fluxo inicial                                | A usuária navega por mês e identifica tarefas planejadas                |
+| Planejamento diário                   | Detalha um dia específico                                 |         P2 | Semana, ordem                    | Deve ser validado após o uso da semana                               | A usuária organiza o foco de um dia separado                            |
+| Visão de foco diário                  | Limita o conjunto de tarefas em destaque                  |         P2 | Planejamento diário, prioridades | Pode ajudar concentração, mas não é necessário inicialmente          | A usuária seleciona um pequeno conjunto para o dia                      |
+| Duplicação de tarefas                 | Reduz criação manual de tarefas parecidas                 |         P2 | Tarefas, subtarefas              | É conveniência                                                       | Uma cópia não herda histórico ou conclusão indevidamente                |
+| Editor rico de notas                  | Melhora formatação visual                                 |         P2 | Notas, acessibilidade            | Markdown simples é suficiente inicialmente                           | A usuária aplica formatação sem perder conteúdo                         |
+| Desfazer geral                        | Recupera alterações recentes                              |         P2 | Histórico de operações           | Requer definir escopo e persistência do desfazer                     | Uma ação suportada pode ser desfeita e refeita                          |
+| Resumo semanal                        | Resume desempenho da semana                               |         P2 | Dashboard, períodos              | É útil depois de haver histórico                                     | O resumo mostra dados reais e estado vazio quando necessário            |
+| Relatórios detalhados                 | Analisa tempo e conclusão por tarefa, categoria e período |         P2 | Dashboard, sessões e histórico   | Comparações e períodos não são necessários para a visão atual do MVP | A usuária seleciona um período e consulta tempo por tarefa e categoria  |
+| Metas de tempo por categoria          | Compara investimento com uma meta                         |         P3 | Sessões, relatórios              | Pode criar pressão desnecessária sem necessidade comprovada          | A usuária cria uma meta e vê realizado versus meta                      |
+| Histórico de alterações               | Explica mudanças importantes                              |         P3 | Eventos, armazenamento           | Aumenta o volume e a complexidade do histórico                       | Uma alteração importante pode ser consultada com data e origem          |
+| Atualização automática                | Reduz manutenção manual                                   |         P2 | Instalador, distribuição         | Exige download, permissões e rollback                                | A usuária pode atualizar com confirmação e preservação de dados         |
+| Versão portátil                       | Executa sem instalação tradicional                        |         P3 | Distribuição Linux, identidade   | Não é necessária para o requisito de instalador                      | Uma cópia portátil funciona sem modificar a instalação principal        |
+| Bloqueio local                        | Evita acesso casual aos dados                             |         P2 | Configurações, recuperação       | É uma proteção adicional, não autenticação completa                  | O app bloqueia e desbloqueia após configuração explícita                |
+| Criptografia da base                  | Protege dados em repouso                                  |         P2 | Gerenciamento de chave, backup   | Tem custo de recuperação e compatibilidade                           | A base criptografada pode ser aberta apenas com a chave válida          |
+| Pasta de dados escolhida pela usuária | Atende necessidades específicas de armazenamento          |         P3 | Backup, permissões, migrações    | Pode causar perda se a pasta for removida                            | A pasta pode ser alterada com validação e cópia de segurança            |
+| Suporte a outras distribuições Linux  | Amplia instalação                                         |         P2 | Empacotamento, testes            | Cada distribuição pode ter dependências diferentes                   | O release é validado em cada distribuição anunciada                     |
+| Suporte a Windows e macOS             | Amplia o público                                          |         P3 | Empacotamento, testes, ícones    | Não é necessário para validar o MVP Linux                            | O instalador e os fluxos principais funcionam em cada sistema anunciado |
 
 # 10. Optional features
 
-| Recurso | Problema que resolve | Prioridade | Dependências | Justificativa | Critério de aceitação |
-|---|---|---:|---|---|---|
-| Anexos em notas | Guarda arquivos ou imagens junto da anotação | P3 | Armazenamento, backup, exportação | Pode ser útil em estudos, mas aumenta o risco de backup e privacidade | Um anexo pode ser adicionado, aberto, removido e incluído no backup |
-| Verificador ortográfico personalizado | Melhora sugestões específicas para português e inglês | P3 | Editor, dicionários, distribuição | A capacidade nativa deve ser avaliada primeiro | A usuária pode ativar o recurso sem impedir a edição offline |
-| Exportações adicionais | Atende fluxos que não usam JSON ou Markdown | P3 | Modelo de dados | Deve nascer de uma necessidade concreta | Um formato adicional é exportado sem alterar os dados internos |
+| Recurso                               | Problema que resolve                                  | Prioridade | Dependências                      | Justificativa                                                         | Critério de aceitação                                               |
+| ------------------------------------- | ----------------------------------------------------- | ---------: | --------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Anexos em notas                       | Guarda arquivos ou imagens junto da anotação          |         P3 | Armazenamento, backup, exportação | Pode ser útil em estudos, mas aumenta o risco de backup e privacidade | Um anexo pode ser adicionado, aberto, removido e incluído no backup |
+| Verificador ortográfico personalizado | Melhora sugestões específicas para português e inglês |         P3 | Editor, dicionários, distribuição | A capacidade nativa deve ser avaliada primeiro                        | A usuária pode ativar o recurso sem impedir a edição offline        |
+| Exportações adicionais                | Atende fluxos que não usam JSON ou Markdown           |         P3 | Modelo de dados                   | Deve nascer de uma necessidade concreta                               | Um formato adicional é exportado sem alterar os dados internos      |
 
 # 11. Features not recommended now
 
-| Recurso | Problema alegado | Prioridade | Dependências | Justificativa | Critério de decisão |
-|---|---|---:|---|---|---|
-| Sincronização automática | Manter computadores com os mesmos dados | Fora do escopo | Rede, autenticação, conflitos e proteção de dados | Não há necessidade demonstrada e backup resolve a transferência inicial | Não implementar enquanto instalações independentes forem suficientes |
-| Integração com calendário externo | Repetir o planejamento em outro serviço | Fora do escopo | APIs, permissões, conflitos e internet | Duplicaria fontes de verdade | Reavaliar somente após problema real de duplicação |
-| Colaboração | Compartilhar tarefas com outras pessoas | Fora do escopo | Contas, permissões, servidor e sincronização | O produto é de uso pessoal | Não adicionar sem necessidade demonstrada |
-| Recursos sociais | Criar interação entre usuários | Fora do escopo | Contas e serviço online | Não resolve o problema descrito | Não incluir no planejamento atual |
-| Gamificação | Incentivar uso por pontuação ou recompensas | Fora do escopo | Modelo de pontos e notificações | Acrescentaria comportamento sem evidência de necessidade | Não incluir no MVP ou no roadmap atual |
+| Recurso                           | Problema alegado                            |     Prioridade | Dependências                                      | Justificativa                                                           | Critério de decisão                                                  |
+| --------------------------------- | ------------------------------------------- | -------------: | ------------------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Sincronização automática          | Manter computadores com os mesmos dados     | Fora do escopo | Rede, autenticação, conflitos e proteção de dados | Não há necessidade demonstrada e backup resolve a transferência inicial | Não implementar enquanto instalações independentes forem suficientes |
+| Integração com calendário externo | Repetir o planejamento em outro serviço     | Fora do escopo | APIs, permissões, conflitos e internet            | Duplicaria fontes de verdade                                            | Reavaliar somente após problema real de duplicação                   |
+| Colaboração                       | Compartilhar tarefas com outras pessoas     | Fora do escopo | Contas, permissões, servidor e sincronização      | O produto é de uso pessoal                                              | Não adicionar sem necessidade demonstrada                            |
+| Recursos sociais                  | Criar interação entre usuários              | Fora do escopo | Contas e serviço online                           | Não resolve o problema descrito                                         | Não incluir no planejamento atual                                    |
+| Gamificação                       | Incentivar uso por pontuação ou recompensas | Fora do escopo | Modelo de pontos e notificações                   | Acrescentaria comportamento sem evidência de necessidade                | Não incluir no MVP ou no roadmap atual                               |
 
 # 12. Required screens
 

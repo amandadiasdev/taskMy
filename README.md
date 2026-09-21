@@ -4,7 +4,7 @@
   <img src="BrandKit/Logo.png" alt="taskMy logo" width="220">
 </p>
 
-taskMy is a local-first desktop application for tasks, notes, time tracking, and
+taskMy is a local-first desktop application for tasks, notes, elapsed time, and
 personal gift lists. Its core features work offline, with data stored on your
 computer in SQLite. The interface is in Brazilian Portuguese.
 
@@ -14,7 +14,7 @@ https://github.com/user-attachments/assets/4187780a-a9e1-40cc-951e-95d2d1b81492
 
 ## Project status
 
-The desktop application implements task planning, notes, work sessions, gift
+The desktop application implements task planning, notes, automatic elapsed time, gift
 lists, local backups, and data transfer. Linux is the first target platform.
 A standalone executable and Debian package can be built locally. Installation,
 updates, and removal on a clean Ubuntu/Debian system still need acceptance
@@ -27,19 +27,26 @@ automatic synchronization between computers is outside the current scope.
 
 | Area | Available behavior |
 | --- | --- |
-| Daily overview | Tasks for today and the next two days, distinct planning and deadline labels, upcoming birthdays, task counts, tracked time, and overdue or missed-planning lists. |
-| Task planning | Separate backlog and archive views, week navigation, drag ordering, category and status filters, priorities, deadlines, and planned time. |
+| Daily overview | Tasks for today and the next two days, distinct planning and deadline labels, upcoming birthdays, task counts, total elapsed time, and overdue or missed-planning lists. |
+| Task planning | Separate backlog and archive views, week navigation, drag ordering, category and status filters, priorities, and deadlines. |
 | Task details | Markdown descriptions, editable and reorderable checklists, explicit in-progress status, completion, reopening, and archive restoration. |
-| Work sessions | Start, stop, pause, resume, session history, live elapsed time, and manual interval corrections with overlap validation. |
+| Elapsed time | Automatic duration from creation until completion, displayed in days, hours, and minutes without start buttons or manual time fields. |
 | Notes and search | Markdown notes, formatted preview, categories, pinning, archiving, file import/export, and global search that opens matching tasks and notes. |
 | Gifts | A separate list per person in **Presentes**, with optional birthdays, gift names, links, observations, and embedded images. |
 | Trash | Recoverable tasks, notes, gift ideas, and people, plus confirmed permanent deletion with protections for task time records. |
 | Appearance and files | Light and dark themes, complete data exports, and Markdown task import with a preview before confirmation. |
 
 The **Em andamento** card displays only the number of tasks marked as in
-progress, including tasks without a running timer. **Pendentes** counts all
+progress. This status is independent of elapsed time. **Pendentes** counts all
 unfinished tasks, so it includes tasks in progress. Task names remain available
 in the daily overview and attention lists.
+
+Elapsed time includes waiting and periods when the application is closed. It
+freezes when a task is completed. Reopening resumes the count from the original
+creation date until the next completion. Planning and deadline dates do not
+change this calculation. Previous session records remain in the database and
+backups, but are not used for the displayed duration or task completion rules.
+See the [automatic elapsed time decision](docs/adr/0012-automatic-task-elapsed-time.md).
 
 Birthdays use day and month, without a birth year. The overview shows birthdays
 from today through the next 30 days and opens the selected person's gift list.

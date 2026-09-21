@@ -62,6 +62,12 @@ _Evitar_: arquivamento, remoção comum.
 
 ## Tempo e histórico
 
+Current behavior follows [ADR 0012](adr/0012-automatic-task-elapsed-time.md):
+only elapsed time is displayed, automatically from creation until completion.
+While a task is unfinished, the end is the current instant. Reopening keeps its
+original creation date. The session, planned-time, actual-time, and historical
+category definitions below describe legacy records, not current interface controls.
+
 **Sessão de trabalho**:
 Intervalo de trabalho associado a uma tarefa, que pode ser iniciado, pausado, retomado e encerrado.
 _Evitar_: temporizador, quando o assunto for o registro persistido do trabalho.

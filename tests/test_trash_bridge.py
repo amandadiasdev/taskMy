@@ -57,7 +57,7 @@ class TrashBridgeIntegrationTests(unittest.TestCase):
                 [("note", note.id)],
             )
 
-    def test_bridge_explains_active_session_removal_block(self) -> None:
+    def test_bridge_moves_task_with_a_legacy_active_session_to_trash(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             database = SQLiteDatabase(Path(directory) / "taskmy.sqlite3")
             task_repository = SQLiteTaskRepository(database)
@@ -82,9 +82,8 @@ class TrashBridgeIntegrationTests(unittest.TestCase):
 
             response = json.loads(bridge.move_task_to_trash(task.id))
 
-            self.assertFalse(response["ok"])
-            self.assertEqual(response["error"]["code"], "active_work_session")
-            self.assertIn("Encerre", response["error"]["message"])
+            self.assertTrue(response["ok"])
+            self.assertIsNotNone(task_repository.get_trashed(task.id))
 
 
 if __name__ == "__main__":

@@ -8,7 +8,6 @@ import {
   type KeyboardEvent,
 } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { WorkSessions } from './work-sessions';
 import { createRoot } from 'react-dom/client';
 import brandLogo from '../../BrandKit/taskmy.png';
 import brandCat from '../../BrandKit/Logo.png';
@@ -43,7 +42,7 @@ import {
   type TrashItem,
 } from './bridge';
 import { DashboardPage } from './dashboard';
-import { toIsoDate } from './dates';
+import { elapsedSeconds, formatElapsedTime, toIsoDate } from './dates';
 import { GlobalSearchPage } from './global-search';
 import { NotesPage } from './notes';
 import { GiftsPage } from './gifts';
@@ -76,19 +75,30 @@ type Task = {
   completedSubtasks: number;
   openSubtasks: number;
   subtasks: Subtask[];
-  actualTimeSeconds: number;
-  activeWorkSessionId: number | null;
   planningMissed: boolean;
   overdue: boolean;
   archived?: boolean;
   sortOrder?: number;
-  createdAt?: string;
-  completedAt?: string | null;
+  createdAt: string | null;
+  completedAt: string | null;
 };
 
 type WeekColumn = {
   label: string;
   plannedDate: string | null;
+};
+
+type NewTaskDraft = {
+  title: string;
+  description: string;
+  priority: TaskPriority | '';
+  categoryId: string;
+  plannedDate: string;
+  dueDate: string;
+};
+
+const emptyTaskDraft: NewTaskDraft = {
+  title: '', description: '', priority: '', categoryId: '', plannedDate: '', dueDate: '',
 };
 
 const planningDayNames = [
@@ -132,23 +142,18 @@ function formatShortDate(value: string): string {
   return `${day}/${month}`;
 }
 
-function formatDuration(totalSeconds: number): string {
-  const totalMinutes = Math.floor(totalSeconds / 60);
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  if (hours > 0) {
-    return `${hours}h ${minutes}min`;
-  }
-  return `${minutes} min`;
-}
-
 function App() {
   const [workspace, setWorkspace] = useState<WorkspaceBridge | null>(null);
   const [requestedNote, setRequestedNote] = useState<Note | null>(null);
   const [statusFilter, setStatusFilter] = useState('');
   const [taskSort, setTaskSort] = useState('manual');
   const [info, setInfo] = useState<{version: string; welcomeDismissed: boolean} | null>(null);
-  const [revision, setRevision] = useState(0);
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(interval);
+  }, []);
   const [taskHasUnsavedChanges, setTaskHasUnsavedChanges] = useState(false);
   const [bridge, setBridge] = useState<TaskBridge | null>(null);
   const [dashboardBridge, setDashboardBridge] =
@@ -176,7 +181,7 @@ function App() {
   const [searchLoading, setSearchLoading] = useState(false);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
-  const [title, setTitle] = useState('');
+  const [creatingTask, setCreatingTask] = useState(false);
   const [subtaskTitle, setSubtaskTitle] = useState('');
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoryFilter, setCategoryFilter] = useState<number | null>(null);
@@ -215,9 +220,6 @@ function App() {
   );
 
   const selectedTask = tasks.find((task) => task.id === selectedTaskId);
-  const activeTaskId = tasks.find(
-    (task) => task.activeWorkSessionId !== null,
-  )?.id ?? null;
 
   const loadTasks = useCallback(async () => {
     if (!bridge) return;
@@ -499,7 +501,7 @@ function App() {
   async function handleBackupRestored() {
     setSelectedTaskId(null);
     setSubtaskTitle('');
-    setTitle('');
+    setCreatingTask(false);
     setCategoryFilter(null);
     setSearchQuery('');
     setSubmittedSearch('');
@@ -526,26 +528,37 @@ function App() {
     );
   }
 
-  async function handleCreateTask(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!bridge || !title.trim()) {
+  async function handleCreateTask(draft: NewTaskDraft): Promise<boolean> {
+    if (!bridge || !draft.title.trim()) {
       setNotice('Informe um título para criar a tarefa.');
-      return;
+      return false;
     }
 
-    const response = await callBridge<{ task: Task }>(
-      bridge.create_task,
-      title,
-    );
-    if (!response.ok) {
-      setNotice(response.error.message);
-      return;
+    const created = await callBridge<{ task: Task }>(bridge.create_task, draft.title.trim());
+    if (!created.ok) {
+      setNotice(created.error.message);
+      return false;
+    }
+    let task = created.task;
+    const followUps: Array<[RemoteMethod, BridgeArgument[]] | null> = [
+      draft.description || draft.priority
+        ? [bridge.update_task_details, [task.id, task.title, draft.description, draft.priority, '']]
+        : null,
+      draft.categoryId ? [bridge.assign_task_category, [task.id, draft.categoryId]] : null,
+      draft.plannedDate ? [bridge.plan_task, [task.id, draft.plannedDate]] : null,
+      draft.dueDate ? [bridge.set_due_date, [task.id, draft.dueDate]] : null,
+    ];
+    for (const step of followUps) {
+      if (!step) continue;
+      const response = await callBridge<{ task: Task }>(step[0], ...step[1]);
+      if (response.ok) task = response.task; else setNotice(response.error.message);
     }
 
-    setTasks((current) => [...current, response.task]);
-    setSelectedTaskId(response.task.id);
-    setTitle('');
-    setNotice('Tarefa criada no backlog.');
+    setTasks((current) => [...current.filter((t) => t.id !== task.id), task]);
+    setCreatingTask(false);
+    setNotice(task.plannedDate ? 'Tarefa criada e planejada.' : 'Tarefa criada no backlog.');
+    void loadDashboard();
+    return true;
   }
 
   async function handleCreateCategory(
@@ -821,38 +834,6 @@ function App() {
     replaceTask(response.task);
   }
 
-  async function handleStartWorkSession(taskId: number) {
-    if (!bridge) return;
-
-    const response = await callBridge<{ task: Task }>(
-      bridge.start_work_session,
-      taskId,
-    );
-    if (!response.ok) {
-      setNotice(response.error.message);
-      return;
-    }
-
-    replaceTask(response.task);
-    setNotice('Sessão de trabalho iniciada.');
-  }
-
-  async function handleStopWorkSession(taskId: number) {
-    if (!bridge) return;
-
-    const response = await callBridge<{ task: Task }>(
-      bridge.stop_work_session,
-      taskId,
-    );
-    if (!response.ok) {
-      setNotice(response.error.message);
-      return;
-    }
-
-    replaceTask(response.task);
-    setNotice('Sessão de trabalho encerrada.');
-  }
-
   async function handleGlobalSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const normalizedQuery = searchQuery.trim();
@@ -921,7 +902,7 @@ function App() {
     : activeView === 'archive' ? [{ label: 'Arquivadas', plannedDate: null }] : columns;
 
   async function refreshWorkspace() {
-    await loadTasks(); await loadDashboard(); setRevision(value => value + 1);
+    await loadTasks(); await loadDashboard();
   }
   async function workspaceAction(method: RemoteMethod, ...args: BridgeArgument[]): Promise<boolean> {
     const response = await callBridge(method, ...args);
@@ -957,17 +938,12 @@ function App() {
       if (event.key.toLowerCase() === 'k') { event.preventDefault(); document.getElementById('global-search')?.focus(); }
       if (event.shiftKey && event.key.toLowerCase() === 'n') {
         event.preventDefault();
-        if (navigateToView('backlog')) window.setTimeout(() => document.getElementById('new-task-title')?.focus(), 0);
+        if (navigateToView('backlog')) setCreatingTask(true);
       }
       if (event.shiftKey && event.key.toLowerCase() === 'm') { event.preventDefault(); if (navigateToView('notes')) window.setTimeout(() => document.querySelector<HTMLButtonElement>('[data-new-note]')?.click(), 0); }
       if (event.altKey && event.key === 'ArrowLeft') { event.preventDefault(); shiftWeek(-1); }
       if (event.altKey && event.key === 'ArrowRight') { event.preventDefault(); shiftWeek(1); }
       if (event.shiftKey && selectedTask && event.key === 'Enter') { event.preventDefault(); void handleToggleTask(selectedTask.id); }
-      if (event.shiftKey && selectedTask && event.key.toLowerCase() === 's') {
-        event.preventDefault();
-        if (selectedTask.activeWorkSessionId !== null && workspace) void workspaceAction(workspace.pause_session, selectedTask.id);
-        else void handleStartWorkSession(selectedTask.id);
-      }
     }
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
@@ -1095,25 +1071,21 @@ function App() {
         <header className="page-header">
           <div>
             <p className="eyebrow week-range-label">
-              SEMANA DE {formatWeekRange(weekStart).toUpperCase()}
+              {activeView === 'backlog'
+                ? 'TAREFAS SEM DIA DEFINIDO'
+                : `SEMANA DE ${formatWeekRange(weekStart).toUpperCase()}`}
             </p>
             <h1>{activeView === 'backlog' ? 'Backlog' : activeView === 'archive' ? 'Tarefas arquivadas' : 'Minha semana'}</h1>
           </div>
-          <form className="capture-form" onSubmit={handleCreateTask}>
-            <label htmlFor="new-task-title" className="sr-only">
-              Título da nova tarefa
-            </label>
-            <input
-              id="new-task-title"
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="Nova tarefa"
-              disabled={!bridge}
-            />
-            <button className="primary-button" type="submit" disabled={!bridge}>
-              + Adicionar
-            </button>
-          </form>
+          <button
+            id="new-task-button"
+            className="primary-button"
+            type="button"
+            disabled={!bridge}
+            onClick={() => setCreatingTask(true)}
+          >
+            + Nova tarefa
+          </button>
         </header>
 
         <div className="week-toolbar">
@@ -1159,10 +1131,18 @@ function App() {
           </div>
         )}
 
-        <p className="planning-hint">
+        {activeView !== 'backlog' && <p className="planning-hint">
           Arraste uma tarefa entre as colunas ou selecione o dia no painel da tarefa.
-        </p>
+        </p>}
 
+        {activeView === 'backlog' ? (
+          <BacklogList
+            tasks={visibleTasks.filter((task) => task.plannedDate === null)}
+            selectedTaskId={selectedTaskId}
+            onSelect={setSelectedTaskId}
+            onToggle={handleToggleTask}
+          />
+        ) : (
         <div className={`column-board ${activeView !== 'week' ? 'single-column' : ''}`}>
           {displayedColumns.map((column) => {
             const columnTasks = visibleTasks.filter(
@@ -1198,6 +1178,7 @@ function App() {
                     <TaskCard
                       key={task.id}
                       task={task}
+                      now={now}
                       categories={categories}
                       selected={selectedTaskId === task.id}
                       onSelect={setSelectedTaskId}
@@ -1224,6 +1205,7 @@ function App() {
             );
           })}
         </div>
+        )}
 
       </section>
       ) : activeView === 'notes' ? (
@@ -1316,12 +1298,10 @@ function App() {
             <TaskDetails
               workspace={workspace}
               workspaceAction={workspaceAction}
-              revision={revision}
-              onRefresh={refreshWorkspace}
-              onNotice={setNotice}
               onToggleTask={handleToggleTask}
               onDirtyChange={setTaskHasUnsavedChanges}
               task={selectedTask}
+              now={now}
               columns={columns}
               subtaskTitle={subtaskTitle}
               onSubtaskTitleChange={setSubtaskTitle}
@@ -1332,13 +1312,19 @@ function App() {
               onUpdateDetails={handleUpdateTaskDetails}
               categories={categories}
               onCategory={handleAssignTaskCategory}
-              activeTaskId={activeTaskId}
-              onStartWorkSession={handleStartWorkSession}
-              onStopWorkSession={handleStopWorkSession}
               onMoveToTrash={handleMoveTaskToTrash}
               onClose={closeSelectedTask}
             />
           </div>
+        )}
+
+        {creatingTask && (
+          <NewTaskDialog
+            categories={categories}
+            columns={columns}
+            onSubmit={handleCreateTask}
+            onClose={() => setCreatingTask(false)}
+          />
         )}
 
       {info && !info.welcomeDismissed && workspace && <div className="welcome-banner" role="status">
@@ -1364,6 +1350,7 @@ function App() {
 
 function TaskCard({
   task,
+  now,
   categories,
   selected,
   onSelect,
@@ -1371,6 +1358,7 @@ function TaskCard({
   onDragStart,
 }: {
   task: Task;
+  now: number;
   categories: Category[];
   selected: boolean;
   onSelect: (id: number) => void;
@@ -1426,14 +1414,16 @@ function TaskCard({
         >
           {task.status === 'completed' ? '✓' : ''}
         </button>
-        <span
-          className="status-label"
-          data-status={task.status}
-          title={statusLabel}
-        >
-          {task.status === 'completed' ? '✓' : task.status === 'in_progress' ? '▶' : '○'}{' '}
-          {statusLabel}
-        </span>
+        {task.status !== 'not_started' && (
+          <span
+            className="status-label"
+            data-status={task.status}
+            title={statusLabel}
+          >
+            {task.status === 'completed' ? '✓' : '▶'}{' '}
+            {statusLabel}
+          </span>
+        )}
       </div>
       <h2>{task.title}</h2>
       {task.category && (
@@ -1456,7 +1446,7 @@ function TaskCard({
         {task.openSubtasks > 0 && (
           <span className="blocked-label">{task.openSubtasks} aberta(s)</span>
         )}
-        <span>{formatDuration(task.actualTimeSeconds)} realizados</span>
+        <span>Tempo decorrido: {formatElapsedTime(elapsedSeconds(task.createdAt, task.completedAt, task.status === 'completed', now))}</span>
       </div>
       {(task.planningMissed || task.overdue) && (
         <div className="task-alerts" aria-label="Alertas da tarefa">
@@ -1476,9 +1466,149 @@ function TaskCard({
   );
 }
 
+function BacklogList({
+  tasks,
+  selectedTaskId,
+  onSelect,
+  onToggle,
+}: {
+  tasks: Task[];
+  selectedTaskId: number | null;
+  onSelect: (taskId: number) => void;
+  onToggle: (taskId: number) => void;
+}) {
+  if (tasks.length === 0) {
+    return <p className="empty-state">Nenhuma tarefa no backlog. Crie uma com "Nova tarefa".</p>;
+  }
+  return (
+    <ul className="backlog-list">
+      {tasks.map((task) => (
+        <li
+          key={task.id}
+          className={`backlog-item ${task.status === 'completed' ? 'is-done' : ''} ${selectedTaskId === task.id ? 'is-selected' : ''}`}
+        >
+          <button
+            className={`completion-button ${task.status === 'completed' ? 'checked' : ''}`}
+            type="button"
+            aria-label={task.status === 'completed' ? `Reabrir ${task.title}` : `Concluir ${task.title}`}
+            onClick={() => onToggle(task.id)}
+          >
+            {task.status === 'completed' ? '✓' : ''}
+          </button>
+          <button className="backlog-item-title" type="button" onClick={() => onSelect(task.id)}>
+            <span>{task.title}</span>
+            {task.category && <small>{task.category}</small>}
+          </button>
+          {task.dueDate && <span className="backlog-item-due">até {formatShortDate(task.dueDate)}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function NewTaskDialog({
+  categories,
+  columns,
+  onSubmit,
+  onClose,
+}: {
+  categories: Category[];
+  columns: WeekColumn[];
+  onSubmit: (draft: NewTaskDraft) => Promise<boolean>;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<NewTaskDraft>(emptyTaskDraft);
+  const [busy, setBusy] = useState(false);
+  const update = (patch: Partial<NewTaskDraft>) => setDraft((current) => ({ ...current, ...patch }));
+
+  useEffect(() => {
+    document.getElementById('new-task-title')?.focus();
+    function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    const ok = await onSubmit(draft);
+    setBusy(false);
+    if (ok) setDraft(emptyTaskDraft);
+  }
+
+  return (
+    <div
+      className="task-detail-backdrop is-centered"
+      onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <form className="new-task-dialog" role="dialog" aria-labelledby="new-task-heading" onSubmit={submit}>
+        <div className="detail-title-row">
+          <h2 id="new-task-heading">Nova tarefa</h2>
+          <button className="text-button" type="button" aria-label="Fechar" onClick={onClose}>×</button>
+        </div>
+        <label className="detail-field" htmlFor="new-task-title">
+          <span>Título</span>
+          <input id="new-task-title" value={draft.title} required placeholder="O que precisa ser feito?"
+            onChange={(event) => update({ title: event.target.value })} />
+        </label>
+        <label className="detail-field" htmlFor="new-task-description">
+          <span>Descrição</span>
+          <textarea id="new-task-description" rows={4} value={draft.description}
+            onChange={(event) => update({ description: event.target.value })} />
+        </label>
+        <div className="detail-field-row new-task-grid">
+          <label className="detail-field" htmlFor="new-task-priority">
+            <span>Prioridade</span>
+            <select id="new-task-priority" value={draft.priority}
+              onChange={(event) => update({ priority: event.target.value as TaskPriority | '' })}>
+              <option value="">Sem prioridade</option>
+              <option value="low">Baixa</option>
+              <option value="medium">Média</option>
+              <option value="high">Alta</option>
+            </select>
+          </label>
+          <label className="detail-field" htmlFor="new-task-category">
+            <span>Categoria</span>
+            <select id="new-task-category" value={draft.categoryId}
+              onChange={(event) => update({ categoryId: event.target.value })}>
+              <option value="">Sem categoria</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>{category.emoji} {category.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="detail-field" htmlFor="new-task-planned">
+            <span>Planejar em</span>
+            <select id="new-task-planned" value={draft.plannedDate}
+              onChange={(event) => update({ plannedDate: event.target.value })}>
+              {columns.map((column) => (
+                <option key={column.label} value={column.plannedDate ?? ''}>{column.label}</option>
+              ))}
+            </select>
+          </label>
+          <label className="detail-field" htmlFor="new-task-due">
+            <span>Prazo final</span>
+            <input id="new-task-due" type="date" value={draft.dueDate}
+              onChange={(event) => update({ dueDate: event.target.value })} />
+          </label>
+        </div>
+        <div className="new-task-actions">
+          <button className="secondary-button" type="button" onClick={onClose}>Cancelar</button>
+          <button className="primary-button" type="submit" disabled={busy || !draft.title.trim()}>
+            {busy ? 'Criando...' : 'Criar tarefa'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 function TaskDetails({
-  workspace, workspaceAction, revision, onRefresh, onNotice, onToggleTask, onDirtyChange,
+  workspace, workspaceAction, onToggleTask, onDirtyChange,
   task,
+  now,
   columns,
   categories,
   subtaskTitle,
@@ -1489,20 +1619,15 @@ function TaskDetails({
   onAddSubtask,
   onToggleSubtask,
   onUpdateDetails,
-  activeTaskId,
-  onStartWorkSession,
-  onStopWorkSession,
   onMoveToTrash,
   onClose,
 }: {
   workspace: WorkspaceBridge | null;
   workspaceAction: (method: RemoteMethod, ...args: BridgeArgument[]) => Promise<boolean>;
-  revision: number;
-  onRefresh: () => Promise<void>;
-  onNotice: (message: string) => void;
   onToggleTask: (taskId: number) => void;
   onDirtyChange: (dirty: boolean) => void;
   task: Task;
+  now: number;
   columns: WeekColumn[];
   categories: Category[];
   subtaskTitle: string;
@@ -1519,49 +1644,34 @@ function TaskDetails({
     priority: TaskPriority | null,
     plannedTimeMinutes: number | null,
   ) => void;
-  activeTaskId: number | null;
-  onStartWorkSession: (taskId: number) => void;
-  onStopWorkSession: (taskId: number) => void;
   onMoveToTrash: (taskId: number) => void;
   onClose: () => void;
 }) {
   const [editingSubtask, setEditingSubtask] = useState<number | null>(null);
   const [editedSubtaskTitle, setEditedSubtaskTitle] = useState('');
   const [previewDescription, setPreviewDescription] = useState(false);
-  const sessionIsActive = task.activeWorkSessionId !== null;
-  const anotherSessionIsActive =
-    activeTaskId !== null && activeTaskId !== task.id;
   const [detailTitle, setDetailTitle] = useState(task.title);
   const [description, setDescription] = useState(task.description ?? '');
   const [priority, setPriority] = useState<TaskPriority | ''>(
     task.priority ?? '',
-  );
-  const [plannedTime, setPlannedTime] = useState(
-    task.plannedTimeMinutes === null ? '' : String(task.plannedTimeMinutes),
   );
 
   useEffect(() => {
     setDetailTitle(task.title);
     setDescription(task.description ?? '');
     setPriority(task.priority ?? '');
-    setPlannedTime(
-      task.plannedTimeMinutes === null
-        ? ''
-        : String(task.plannedTimeMinutes),
-    );
   }, [
     task.id,
     task.title,
     task.description,
     task.priority,
-    task.plannedTimeMinutes,
   ]);
 
   useEffect(() => {
     onDirtyChange(detailTitle !== task.title || description !== (task.description ?? '') ||
-      priority !== (task.priority ?? '') || plannedTime !== (task.plannedTimeMinutes === null ? '' : String(task.plannedTimeMinutes)));
+      priority !== (task.priority ?? ''));
     return () => onDirtyChange(false);
-  }, [detailTitle, description, priority, plannedTime, task, onDirtyChange]);
+  }, [detailTitle, description, priority, task, onDirtyChange]);
 
   useEffect(() => {
     function closeOnEscape(event: globalThis.KeyboardEvent) {
@@ -1585,7 +1695,7 @@ function TaskDetails({
       detailTitle,
       description,
       priority || null,
-      plannedTime ? Number(plannedTime) : null,
+      task.plannedTimeMinutes,
     );
   }
 
@@ -1610,14 +1720,7 @@ function TaskDetails({
             <span aria-hidden="true">×</span>
           </button>
         </div>
-        <div className="action-row">
-          <button type="button" onClick={() => onToggleTask(task.id)}>{task.status === 'completed' ? 'Reabrir tarefa' : 'Concluir tarefa'}</button>
-          {workspace && task.status === 'not_started' && <button type="button" onClick={() => void workspaceAction(workspace.mark_in_progress, task.id)}>Marcar em andamento</button>}
-          {workspace && <button type="button" disabled={sessionIsActive} onClick={async () => {
-            if (await workspaceAction(workspace.archive_task, task.id, !task.archived)) onClose();
-          }}>{task.archived ? 'Restaurar do arquivo' : 'Arquivar tarefa'}</button>}
-        </div>
-        {task.createdAt && <small>Criada em {new Date(task.createdAt).toLocaleString('pt-BR')}{task.completedAt ? ` · Concluída em ${new Date(task.completedAt).toLocaleString('pt-BR')}` : ''}</small>}
+        {task.createdAt && <small>Criada em {new Date(task.createdAt).toLocaleDateString('pt-BR')}{task.completedAt ? ` · Concluída em ${new Date(task.completedAt).toLocaleDateString('pt-BR')}` : ''}</small>}
         <form className="task-detail-form" onSubmit={handleDetailsSubmit}>
           <label className="detail-field" htmlFor="task-title">
             <span>Título</span>
@@ -1656,21 +1759,6 @@ function TaskDetails({
                 <option value="medium">Média</option>
                 <option value="high">Alta</option>
               </select>
-            </label>
-            <label className="detail-field" htmlFor="task-planned-time">
-              <span>Tempo planejado</span>
-              <div className="planned-time-input">
-                <input
-                  id="task-planned-time"
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={plannedTime}
-                  onChange={(event) => setPlannedTime(event.target.value)}
-                  placeholder="60"
-                />
-                <span>min</span>
-              </div>
             </label>
           </div>
           <button className="secondary-button" type="submit">
@@ -1746,46 +1834,20 @@ function TaskDetails({
             Remover prazo final
           </button>
         )}
-        <div className="time-tracking-panel" aria-live="polite">
+        <div className="time-tracking-panel" aria-label="Tempo decorrido" aria-live="polite">
           <div className="time-summary">
-            <span>Tempo realizado</span>
-            <strong>{formatDuration(task.actualTimeSeconds)}</strong>
+            <span>Tempo decorrido</span>
+            <strong>{formatElapsedTime(elapsedSeconds(task.createdAt, task.completedAt, task.status === 'completed', now))}</strong>
           </div>
-          <button
-            className={`time-button ${sessionIsActive ? 'is-active' : ''}`}
-            type="button"
-            disabled={
-              !sessionIsActive &&
-              (anotherSessionIsActive || task.status === 'completed' || Boolean(task.archived))
-            }
-            onClick={() =>
-              sessionIsActive
-                ? onStopWorkSession(task.id)
-                : onStartWorkSession(task.id)
-            }
-          >
-            {sessionIsActive ? 'Parar sessão' : 'Iniciar sessão'}
-          </button>
-          {anotherSessionIsActive && (
-            <small>Encerre a sessão ativa antes de iniciar outra.</small>
-          )}
-          {task.status === 'completed' && !sessionIsActive && (
-            <small>Reabra a tarefa para iniciar uma sessão.</small>
-          )}
+          <small>{task.status === 'completed' ? 'Da criação até a conclusão.' : 'Desde a criação. A contagem termina ao concluir.'}</small>
         </div>
         <button
           className="danger-button"
           type="button"
-          disabled={sessionIsActive}
           onClick={() => onMoveToTrash(task.id)}
         >
           Mover para a lixeira
         </button>
-        {sessionIsActive && (
-          <small className="trash-blocked-message">
-            Encerre a sessão de trabalho antes de remover esta tarefa.
-          </small>
-        )}
       </div>
 
       {(task.planningMissed || task.overdue) && (
@@ -1803,7 +1865,6 @@ function TaskDetails({
         </div>
       )}
 
-      {workspace && <WorkSessions bridge={workspace} taskId={task.id} active={sessionIsActive} revision={revision} onChanged={onRefresh} onNotice={onNotice} />}
       <div className="subtask-section">
         <div className="subtask-heading">
           <strong>Subtarefas</strong>
@@ -1856,6 +1917,14 @@ function TaskDetails({
             Adicionar
           </button>
         </form>
+      </div>
+
+      <div className="detail-footer action-row">
+        <button className="primary-button" type="button" onClick={() => onToggleTask(task.id)}>{task.status === 'completed' ? 'Reabrir tarefa' : 'Concluir tarefa'}</button>
+        {workspace && task.status === 'not_started' && <button type="button" onClick={() => void workspaceAction(workspace.mark_in_progress, task.id)}>Marcar em andamento</button>}
+        {workspace && <button type="button" onClick={async () => {
+          if (await workspaceAction(workspace.archive_task, task.id, !task.archived)) onClose();
+        }}>{task.archived ? 'Restaurar do arquivo' : 'Arquivar tarefa'}</button>}
       </div>
     </section>
   );

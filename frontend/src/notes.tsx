@@ -8,7 +8,7 @@ import {
   type TrashBridge,
   type TrashItem,
 } from './bridge';
-import { buildNoteLibrary } from './note-library';
+import { noteSortLabels, sortNotes, type NoteSort } from './note-library';
 
 type TaskOption = {
   id: number;
@@ -50,28 +50,27 @@ function formatNoteDate(value: string): string {
 
 function NoteLibraryItem({
   note,
-  compact = false,
+  categoryName,
   onOpen,
 }: {
   note: Note;
-  compact?: boolean;
+  categoryName: string | null;
   onOpen: (note: Note) => void;
 }) {
   return (
     <button
-      className={`note-library-item ${compact ? 'is-compact' : ''}`}
+      className="note-library-item"
       type="button"
       onClick={() => onOpen(note)}
     >
       <span className="note-library-item-heading">
         <strong>{note.title}</strong>
         {note.pinned && <small>Fixada</small>}
+        {categoryName && <span className="note-library-category">{categoryName}</span>}
       </span>
-      {!compact && (
-        <span className="note-library-excerpt">
-          {note.contentMarkdown || 'Nota sem conteúdo'}
-        </span>
-      )}
+      <span className="note-library-excerpt">
+        {note.contentMarkdown || 'Nota sem conteúdo'}
+      </span>
       <time dateTime={note.updatedAt}>{formatNoteDate(note.updatedAt)}</time>
     </button>
   );
@@ -106,6 +105,7 @@ export function NotesPage({
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [noteSort, setNoteSort] = useState<NoteSort>('recent');
   const [showArchived, setShowArchived] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [trashConfirmationOpen, setTrashConfirmationOpen] = useState(false);
@@ -440,7 +440,11 @@ export function NotesPage({
     (category) => category.id === draft.categoryId,
   );
   const selectedTask = tasks.find((task) => task.id === draft.taskId);
-  const library = buildNoteLibrary(notes.filter(note => !categoryFilter || (categoryFilter === 'none' ? note.categoryId === null : note.categoryId === Number(categoryFilter))), categories);
+  const visibleNotes = sortNotes(
+    notes.filter(note => !categoryFilter || (categoryFilter === 'none' ? note.categoryId === null : note.categoryId === Number(categoryFilter))),
+    noteSort,
+  );
+  const categoryName = (id: number | null) => categories.find(category => category.id === id)?.name ?? null;
 
   if (view === 'library') {
     return (
@@ -474,10 +478,7 @@ export function NotesPage({
         </header>
 
         <div className="notes-library">
-          <aside
-            className="notes-library-sidebar"
-            aria-label="Biblioteca de notas"
-          >
+          <div className="notes-toolbar" aria-label="Filtrar e ordenar notas">
             <label className="sr-only" htmlFor="note-search">
               Pesquisar notas
             </label>
@@ -491,6 +492,9 @@ export function NotesPage({
               disabled={!bridge}
             />
             <label className="filter-control">Categoria<select aria-label="Filtrar notas por categoria" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}><option value="">Todas</option><option value="none">Sem categoria</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}{category.archived ? ' (arquivada)' : ''}</option>)}</select></label>
+            <label className="filter-control">Ordenar<select aria-label="Ordenar notas" value={noteSort} onChange={e => setNoteSort(e.target.value as NoteSort)}>
+              {(Object.keys(noteSortLabels) as NoteSort[]).map(key => <option key={key} value={key}>{noteSortLabels[key]}</option>)}
+            </select></label>
             <div className="note-list-tabs" aria-label="Filtrar notas">
               <button
                 type="button"
@@ -509,93 +513,29 @@ export function NotesPage({
                 Arquivadas
               </button>
             </div>
+            <span className="data-pill">{loading ? 'Carregando...' : `${visibleNotes.length} notas`}</span>
+          </div>
 
-            <nav className="note-collections" aria-label="Coleções de notas">
-              <section className="note-collection">
-                <div className="note-collection-heading">
-                  <strong>Recentes</strong>
-                  <span>{library.recent.length}</span>
-                </div>
-                {library.recent.map((note) => (
-                  <NoteLibraryItem
-                    compact
-                    key={`recent-${note.id}`}
-                    note={note}
-                    onOpen={openNote}
-                  />
-                ))}
-              </section>
-
-              <div className="note-collection-divider">
-                <span>Categorias</span>
-              </div>
-              {library.collections.map((collection) => (
-                <section className="note-collection" key={collection.key}>
-                  <div className="note-collection-heading">
-                    <strong>
-                      <span className="note-collection-emoji" aria-hidden="true">
-                        {collection.emoji ?? '📄'}
-                      </span>
-                      <span
-                        className="category-swatch"
-                        style={{
-                          backgroundColor: collection.color ?? 'var(--border)',
-                        }}
-                        aria-hidden="true"
-                      />
-                      {collection.label}
-                    </strong>
-                    <span>{collection.notes.length}</span>
-                  </div>
-                  {collection.notes.map((note) => (
-                    <NoteLibraryItem
-                      compact
-                      key={`${collection.key}-${note.id}`}
-                      note={note}
-                      onOpen={openNote}
-                    />
-                  ))}
-                </section>
-              ))}
-            </nav>
-          </aside>
-
-          <section
-            className="notes-library-overview"
-            aria-labelledby="all-notes-title"
-          >
-            <div className="notes-overview-heading">
-              <div>
-                <p className="eyebrow">BIBLIOTECA</p>
-                <h2 id="all-notes-title">
-                  {searchQuery.trim()
-                    ? 'Resultados'
-                    : showArchived
-                      ? 'Notas arquivadas'
-                      : 'Todas as notas'}
-                </h2>
-              </div>
-              <span>{loading ? 'Carregando...' : `${notes.length} notas`}</span>
+          {visibleNotes.length === 0 && !loading ? (
+            <div className="notes-empty-state">
+              <strong>Nenhuma nota por aqui.</strong>
+              <p>
+                {searchQuery.trim() || categoryFilter
+                  ? 'Tente pesquisar com outro termo ou mudar o filtro.'
+                  : showArchived
+                    ? 'As notas arquivadas aparecerão nesta lista.'
+                    : 'Crie sua primeira nota e organize-a por categoria.'}
+              </p>
             </div>
-            {notes.length === 0 && !loading ? (
-              <div className="notes-empty-state">
-                <strong>Nenhuma nota por aqui.</strong>
-                <p>
-                  {searchQuery.trim()
-                    ? 'Tente pesquisar com outro termo.'
-                    : showArchived
-                      ? 'As notas arquivadas aparecerão nesta biblioteca.'
-                      : 'Crie sua primeira nota e organize-a por categoria.'}
-                </p>
-              </div>
-            ) : (
-              <div className="notes-overview-list">
-                {notes.map((note) => (
-                  <NoteLibraryItem key={note.id} note={note} onOpen={openNote} />
-                ))}
-              </div>
-            )}
-          </section>
+          ) : (
+            <ul className="notes-list">
+              {visibleNotes.map((note) => (
+                <li key={note.id}>
+                  <NoteLibraryItem note={note} categoryName={categoryName(note.categoryId)} onOpen={openNote} />
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </section>
     );

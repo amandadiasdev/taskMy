@@ -49,7 +49,7 @@ export type Dashboard = {
   inProgressTasks: number;
   planningMissedTasks: DashboardTask[];
   overdueTasks: DashboardTask[];
-  totalActualTimeSeconds: number;
+  totalElapsedTimeSeconds: number;
   activeTask: DashboardTask | null;
 };
 
@@ -138,8 +138,6 @@ export type TaskBridge = {
   assign_task_category: RemoteMethod;
   plan_task: RemoteMethod;
   set_due_date: RemoteMethod;
-  start_work_session: RemoteMethod;
-  stop_work_session: RemoteMethod;
   add_subtask: RemoteMethod;
   toggle_subtask: RemoteMethod;
   toggle_task_completion: RemoteMethod;
@@ -338,15 +336,6 @@ export function callBridge<T>(
   });
 }
 
-export type WorkInterval = {
-  id: number;
-  groupId: number;
-  startedAt: string;
-  endedAt: string | null;
-  paused: boolean;
-  historicalCategory: string | null;
-};
-
 export type WorkspaceBridge = {
   list_tasks: RemoteMethod;
   get_task: RemoteMethod;
@@ -356,11 +345,6 @@ export type WorkspaceBridge = {
   edit_subtask: RemoteMethod;
   remove_subtask: RemoteMethod;
   move_subtask: RemoteMethod;
-  list_sessions: RemoteMethod;
-  save_interval: RemoteMethod;
-  pause_session: RemoteMethod;
-  resume_session: RemoteMethod;
-  finish_paused_session: RemoteMethod;
   delete_item: RemoteMethod;
   list_categories: RemoteMethod;
   restore_category: RemoteMethod;

@@ -1,19 +1,10 @@
 import type { Dashboard, DashboardTask } from './bridge';
+import { formatElapsedTime } from './dates';
 
 function formatDay(value: string): string {
   return new Date(`${value}T12:00:00`).toLocaleDateString('pt-BR', {
     weekday: 'short', day: '2-digit', month: 'short',
   });
-}
-
-function formatDuration(totalSeconds: number): string {
-  const totalMinutes = Math.floor(totalSeconds / 60);
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  if (hours > 0) {
-    return `${hours}h ${minutes}min`;
-  }
-  return `${minutes} min`;
 }
 
 function AttentionList({
@@ -157,8 +148,8 @@ export function DashboardPage({
             <article className="metric-card is-time">
               <span className="metric-icon" aria-hidden="true">⏱️</span>
               <div>
-                <span>Tempo realizado</span>
-                <strong>{formatDuration(dashboard.totalActualTimeSeconds)}</strong>
+                <span title="Soma do tempo desde a criação de cada tarefa até agora ou sua conclusão">Tempo decorrido</span>
+                <strong>{formatElapsedTime(dashboard.totalElapsedTimeSeconds)}</strong>
               </div>
             </article>
             <article className="metric-card is-active">

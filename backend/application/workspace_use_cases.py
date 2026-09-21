@@ -62,9 +62,7 @@ class WorkspaceActions:
         self.repository.move_task(task_id, value, position)
 
     def archive_task(self, task_id: int, archived: bool):
-        task = self.get_task(task_id)
-        if task.active_work_session is not None:
-            raise ValueError("Encerre a sessão antes de arquivar a tarefa.")
+        self.get_task(task_id)
         self.repository.archive_task(task_id, archived)
 
     def list_sessions(self, task_id: int):

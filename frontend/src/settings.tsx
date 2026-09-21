@@ -667,7 +667,7 @@ export function SettingsPage({
       {message && <p className="settings-message" role="status">{message}</p>}
       {error && <p className="settings-error" role="alert">{error}</p>}
       {workspace && <DataTransfer bridge={workspace} onChanged={onDataChanged} />}
-      <section className="settings-card"><h2>Sobre o taskMy</h2><p>Versão {applicationVersion || 'em desenvolvimento'} · Linux</p><p>Aplicativo pessoal e offline. Seus dados ficam neste computador.</p><h3>Atalhos</h3><ul><li>Ctrl + K: buscar</li><li>Ctrl + Shift + N: nova tarefa</li><li>Ctrl + Shift + M: nova nota</li><li>Ctrl + Alt + ← ou →: navegar entre semanas</li><li>Ctrl + Shift + S: iniciar ou pausar a tarefa aberta</li><li>Ctrl + Shift + Enter: concluir ou reabrir a tarefa aberta</li><li>Esc: fechar detalhes</li></ul></section>
+      <section className="settings-card"><h2>Sobre o taskMy</h2><p>Versão {applicationVersion || 'em desenvolvimento'} · Linux</p><p>Aplicativo pessoal e offline. Seus dados ficam neste computador.</p><h3>Atalhos</h3><ul><li>Ctrl + K: buscar</li><li>Ctrl + Shift + N: nova tarefa</li><li>Ctrl + Shift + M: nova nota</li><li>Ctrl + Alt + ← ou →: navegar entre semanas</li><li>Ctrl + Shift + Enter: concluir ou reabrir a tarefa aberta</li><li>Esc: fechar detalhes</li></ul></section>
     </section>
   );
 }

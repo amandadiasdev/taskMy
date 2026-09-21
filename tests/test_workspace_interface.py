@@ -1,7 +1,8 @@
 import json
 import os
 import unittest
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
+from unittest.mock import patch
 
 from tests import test_task_detail_interface as ui
 from backend.application.workspace_use_cases import WorkspaceActions
@@ -64,8 +65,8 @@ class WorkspaceInterfaceTests(unittest.TestCase):
     def open_task(self):
         self._evaluate("[...document.querySelectorAll('.nav-item')].find(b => b.textContent.includes('Backlog')).click()")
         self._wait_for("document.querySelector('.task-card') !== null")
-        self._evaluate("document.querySelector('.task-card').click()")
-        self._wait_for("document.querySelector('.session-history') !== null")
+        self._evaluate(f"[...document.querySelectorAll('.task-card')].find(card => card.textContent.includes({json.dumps(self.task.title)})).click()")
+        self._wait_for("document.querySelector('.time-tracking-panel') !== null")
 
     def test_navigation_backlog_and_other_weeks(self):
         self.repository.plan_task(self.task.id, date(2026, 1, 5))
@@ -82,7 +83,7 @@ class WorkspaceInterfaceTests(unittest.TestCase):
         self._wait_for(f"document.querySelector('.week-range-label').textContent !== {json.dumps(before)}")
         self.assertEqual(self._evaluate("document.querySelectorAll('.day-column').length"), 7)
 
-    def test_subtask_edit_and_manual_session_through_real_bridge(self):
+    def test_subtask_edit_through_real_bridge(self):
         self.open_task()
         self.field('#new-subtask-title', 'Draft')
         self._evaluate("document.querySelector('.subtask-form').requestSubmit()")
@@ -91,14 +92,32 @@ class WorkspaceInterfaceTests(unittest.TestCase):
         self.field('[aria-label="Editar título da subtarefa"]', 'Final draft')
         self.click_text('Salvar subtarefa')
         self._wait_for("document.querySelector('[aria-label=\"Editar subtarefa Final draft\"]') !== null")
-        self.field('[aria-label="Início do intervalo"]', '2026-01-01T10:00:00')
-        self.field('[aria-label="Fim do intervalo"]', '2026-01-01T11:00:00')
-        self.click_text('Salvar intervalo')
-        self._wait_for("document.querySelector('.interval-list li') !== null")
-        self.assertEqual(self.repository.get(self.task.id).actual_time_seconds, 3600)
         self.assertEqual(self.repository.get(self.task.id).subtasks[0].title, 'Final draft')
         ui.QTest.qWait(200)
         self.page.grab().save('/tmp/taskmy-workspace-review.png')
+
+    def test_task_elapsed_time_needs_no_start_or_manual_hours(self):
+        created_at = datetime.now(timezone.utc) - timedelta(days=2, hours=3, minutes=5)
+        with patch('backend.domain.task.datetime') as clock:
+            clock.now.return_value = created_at
+            self.task = self.repository.create('Automatic duration')
+        self._load(self.page.url())
+        self._wait_for("document.querySelector('.nav-item') !== null")
+        self.open_task()
+        self.assertEqual(self._evaluate("document.querySelector('.time-summary strong').textContent"), '2 dias 3h 5min')
+        self.assertEqual(self._evaluate("document.querySelectorAll('.session-history, .time-button, #task-planned-time, input[type=datetime-local]').length"), 0)
+        self._evaluate("window.dispatchEvent(new KeyboardEvent('keydown', {key: 's', ctrlKey: true, shiftKey: true, bubbles: true}))")
+        self.assertIsNone(self.repository.get_active_work_session())
+        self.click_text('Concluir tarefa')
+        self._wait_for("document.querySelector('.time-tracking-panel').textContent.includes('Da criação até a conclusão.')")
+        finished = self.repository.get(self.task.id)
+        self.assertEqual(finished.work_sessions, ())
+        self.assertEqual(finished.created_at, created_at)
+        self.assertIsNotNone(finished.completed_at)
+        self._load(self.page.url())
+        self._wait_for("document.querySelector('.nav-item') !== null")
+        self.open_task()
+        self.assertEqual(self._evaluate("document.querySelector('.time-summary strong').textContent"), '2 dias 3h 5min')
 
     def test_archive_restore_and_keyboard_completion(self):
         self.open_task()
@@ -169,8 +188,8 @@ class WorkspaceInterfaceTests(unittest.TestCase):
                 ui.QTest.qWait(100)
                 assert_content_fits()
                 self.assertTrue(self._evaluate("""
-                    document.querySelector('.notes-library-sidebar .filter-control').getBoundingClientRect().bottom
-                    < document.querySelector('.note-list-tabs').getBoundingClientRect().top
+                    document.querySelector('.notes-toolbar .filter-control') !== null
+                    && document.querySelector('.notes-toolbar .note-list-tabs') !== null
                 """))
                 self._evaluate("document.querySelector('.note-library-item').click()")
                 self._wait_for("document.querySelector('.note-editor') !== null")

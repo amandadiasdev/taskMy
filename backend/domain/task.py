@@ -140,6 +140,15 @@ class Task:
         return sum(subtask.completed for subtask in self.subtasks)
 
     @property
+    def elapsed_time_seconds(self) -> int | None:
+        if self.created_at is None:
+            return None
+        if self.status is TaskStatus.COMPLETED and self.completed_at is None:
+            return None
+        end = self.completed_at or datetime.now(timezone.utc)
+        return max(0, int((end - self.created_at).total_seconds()))
+
+    @property
     def actual_time_seconds(self) -> int:
         return sum(
             session.duration_seconds
@@ -213,8 +222,6 @@ class Task:
         return replace(self, due_date=due_date)
 
     def move_to_trash(self) -> Task:
-        if self.active_work_session is not None:
-            raise TaskTrashBlockedByActiveWorkSession()
         if self.trashed_at is not None:
             return self
         return replace(self, trashed_at=datetime.now(timezone.utc))

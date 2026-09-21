@@ -20,3 +20,6 @@ __pycache__/
 *.log
 .pytest_cache/
 graphify-out/
+
+# Python packaging metadata
+*.egg-info/

@@ -1,43 +1,21 @@
-import type { Category, Note } from './bridge';
+import type { Note } from './bridge';
 
-export type NoteCollection = {
-  key: string;
-  label: string;
-  color: string | null;
-  emoji: string | null;
-  notes: Note[];
+export type NoteSort = 'recent' | 'title' | 'created' | 'pinned';
+
+export const noteSortLabels: Record<NoteSort, string> = {
+  recent: 'Atualização recente',
+  pinned: 'Fixadas primeiro',
+  title: 'Título',
+  created: 'Mais antigas',
 };
 
-export type NoteLibrary = {
-  recent: Note[];
-  collections: NoteCollection[];
-};
-
-export function buildNoteLibrary(
-  notes: Note[],
-  categories: Category[],
-): NoteLibrary {
-  const orderedNotes = [...notes].sort((first, second) =>
-    second.updatedAt.localeCompare(first.updatedAt),
-  );
-  const collections: NoteCollection[] = categories.map((category) => ({
-    key: `category-${category.id}`,
-    label: category.name,
-    color: category.color,
-    emoji: category.emoji,
-    notes: orderedNotes.filter((note) => note.categoryId === category.id),
-  }));
-
-  collections.push({
-    key: 'uncategorized',
-    label: 'Sem categoria',
-    color: null,
-    emoji: null,
-    notes: orderedNotes.filter((note) => note.categoryId === null),
+export function sortNotes(notes: Note[], sort: NoteSort): Note[] {
+  const byRecent = (first: Note, second: Note) =>
+    second.updatedAt.localeCompare(first.updatedAt);
+  return [...notes].sort((first, second) => {
+    if (sort === 'title') return first.title.localeCompare(second.title, 'pt-BR');
+    if (sort === 'created') return first.createdAt.localeCompare(second.createdAt);
+    if (sort === 'pinned' && first.pinned !== second.pinned) return first.pinned ? -1 : 1;
+    return byRecent(first, second);
   });
-
-  return {
-    recent: orderedNotes.slice(0, 5),
-    collections,
-  };
 }

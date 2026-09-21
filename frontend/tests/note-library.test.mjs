@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { buildNoteLibrary } from '../.test-dist/note-library.js';
+import { sortNotes } from '../.test-dist/note-library.js';
 
 const categories = [
   {
@@ -56,24 +56,11 @@ const notes = [
   },
 ];
 
-test('organizes recent notes and category collections', () => {
-  const library = buildNoteLibrary(notes, categories);
-
-  assert.deepEqual(
-    library.recent.map((note) => note.id),
-    [2, 3, 1],
-  );
-  assert.deepEqual(
-    library.collections.map((collection) => ({
-      key: collection.key,
-      label: collection.label,
-      emoji: collection.emoji,
-      noteIds: collection.notes.map((note) => note.id),
-    })),
-    [
-      { key: 'category-1', label: 'Pesquisa', emoji: '🔬', noteIds: [3, 1] },
-      { key: 'category-2', label: 'Universidade', emoji: '🎓', noteIds: [] },
-      { key: 'uncategorized', label: 'Sem categoria', emoji: null, noteIds: [2] },
-    ],
-  );
+test('sorts notes by recent update, title, creation and pinned first', () => {
+  const ids = (sort) => sortNotes(notes, sort).map((note) => note.id);
+  assert.deepEqual(ids('recent'), [2, 3, 1]);
+  assert.deepEqual(ids('title'), [2, 3, 1]);
+  assert.deepEqual(ids('created'), [1, 3, 2]);
+  assert.deepEqual(ids('pinned'), [3, 2, 1]);
+  assert.deepEqual(notes.map((note) => note.id), [1, 2, 3], 'input is not mutated');
 });
