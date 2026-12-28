@@ -8,9 +8,11 @@ taskMy is a local-first desktop application for tasks, notes, elapsed time, and
 personal gift lists. Its core features work offline, with data stored on your
 computer in SQLite. The interface is in Brazilian Portuguese.
 
-https://github.com/user-attachments/assets/4187780a-a9e1-40cc-951e-95d2d1b81492
+![Daily overview with the tasks of the next three days](docs/images/overview.png)
 
-[Animation file](BrandKit/gif-taskmy.mp4)
+![Week view with the backlog and one column per day](docs/images/week.png)
+
+The tasks in the screenshots are fictional.
 
 ## Project status
 
